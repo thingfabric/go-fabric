@@ -1,6 +1,6 @@
 {
   "root_set": "test-seeded: Test*/Benchmark*/Fuzz*/Example* functions of every test package and the package initializer of each such package (this module is a library; its example programs are one host's composition, not a production root set)",
-  "entry_points": 14616,
+  "entry_points": 14627,
   "initializers": 473,
   "entry_packages": [
     ".",
@@ -381,9 +381,9 @@
     "transport/udp"
   ],
   "summary": {
-    "total_exported": 31934,
-    "reachable": 23878,
-    "whitelisted": 8041,
+    "total_exported": 31940,
+    "reachable": 23879,
+    "whitelisted": 8046,
     "unreachable": 15
   },
   "by_package": [
@@ -481,7 +481,7 @@
       "package": "cluster/core",
       "identifier": "OperationalCredentials.RolledBackUpdates",
       "file": "cluster/core/operational_credentials.go",
-      "line": 762,
+      "line": 766,
       "kind": "method"
     },
     {
@@ -1111,6 +1111,13 @@
     },
     {
       "package": "bridge",
+      "identifier": "TestAPanicAfterTheResponseIsNoSecondAnswer",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "bridge/host_panic_test.go",
+      "line": 200
+    },
+    {
+      "package": "bridge",
       "identifier": "TestAPanicInThePortEndsOnePass",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/group_reconcile_reentrant_test.go",
@@ -1121,14 +1128,14 @@
       "identifier": "TestAPanicOfAGroupCommandIsNotAnswered",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/host_panic_test.go",
-      "line": 35
+      "line": 36
     },
     {
       "package": "bridge",
       "identifier": "TestAPanicOfASuppressedCommandIsNotAnswered",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/host_panic_test.go",
-      "line": 73
+      "line": 74
     },
     {
       "package": "bridge",
@@ -1212,7 +1219,7 @@
       "identifier": "TestAResumptionWhoseHookPanicsGivesTheClaimBack",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/host_panic_test.go",
-      "line": 174
+      "line": 175
     },
     {
       "package": "bridge",
@@ -1226,14 +1233,14 @@
       "identifier": "TestAServerThatCannotDescribeItselfFailsTheMessage",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/host_panic_test.go",
-      "line": 98
+      "line": 99
     },
     {
       "package": "bridge",
       "identifier": "TestASessionHookThatPanicsRefusesTheSession",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/host_panic_test.go",
-      "line": 136
+      "line": 137
     },
     {
       "package": "bridge",
@@ -1563,6 +1570,13 @@
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/read_run_test.go",
       "line": 95
+    },
+    {
+      "package": "bridge",
+      "identifier": "TestAnAnsweredRequestThatPanicsGetsNoSecondAnswer",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "bridge/host_panic_test.go",
+      "line": 237
     },
     {
       "package": "bridge",
@@ -15622,6 +15636,13 @@
     },
     {
       "package": "cluster/core",
+      "identifier": "TestADropReturnsTheStoresPanicUnlogged",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "cluster/core/ota_software_update_requestor_r4_test.go",
+      "line": 107
+    },
+    {
+      "package": "cluster/core",
       "identifier": "TestAFailSafeExpiryLeavesARunningRejoinTheDriver",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/core/network_commissioning_wifi_attempt_test.go",
@@ -16745,7 +16766,7 @@
       "identifier": "TestOTARequestorDropRefusedSaveStaysOwed",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/core/ota_software_update_requestor_r4_test.go",
-      "line": 35
+      "line": 39
     },
     {
       "package": "cluster/core",
@@ -16871,7 +16892,7 @@
       "identifier": "TestOTARequestorLaterSaveSettlesAnOwedDrop",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/core/ota_software_update_requestor_r4_test.go",
-      "line": 77
+      "line": 81
     },
     {
       "package": "cluster/core",
@@ -47675,6 +47696,13 @@
     },
     {
       "package": "node",
+      "identifier": "TestAClaimEndsOnlyItself",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "node/case_record_turns_internal_test.go",
+      "line": 307
+    },
+    {
+      "package": "node",
       "identifier": "TestAFailedCASEHandshakeReleasesOnlyItsOwnStake",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "node/case_staked_id_test.go",
@@ -47685,7 +47713,7 @@
       "identifier": "TestAFailedHandshakeLeavesNoTurn",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "node/case_record_turns_internal_test.go",
-      "line": 133
+      "line": 136
     },
     {
       "package": "node",
@@ -47720,7 +47748,7 @@
       "identifier": "TestAPanickingHostCallbackKeepsNoTurn",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "node/case_record_turns_internal_test.go",
-      "line": 173
+      "line": 176
     },
     {
       "package": "node",
@@ -47797,14 +47825,21 @@
       "identifier": "TestAnEarlierResumesRecordNeverReplacesALaterOnes",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "node/case_record_turns_internal_test.go",
-      "line": 46
+      "line": 49
     },
     {
       "package": "node",
       "identifier": "TestAnInitiatorsRecordTakesItsTurn",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "node/case_record_turns_internal_test.go",
-      "line": 97
+      "line": 100
+    },
+    {
+      "package": "node",
+      "identifier": "TestAnInstallThatPanicsLeavesNothing",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "node/case_record_turns_internal_test.go",
+      "line": 266
     },
     {
       "package": "node",
@@ -47923,7 +47958,7 @@
       "identifier": "TestCASEPendingUnitReplacedUnderItsIDReleasesItsClaim",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "node/case_resumption_record_parity_matterjs_test.go",
-      "line": 310
+      "line": 320
     },
     {
       "package": "node",
@@ -47965,7 +48000,7 @@
       "identifier": "TestCASEResponderSavesTheRecordOfAnEstablishedSessionOnly",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "node/case_resumption_record_parity_matterjs_test.go",
-      "line": 177
+      "line": 187
     },
     {
       "package": "node",
@@ -47986,7 +48021,7 @@
       "identifier": "TestCASEResumeRecordReplacedOnlyOnceConfirmed",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "node/case_resumption_record_parity_matterjs_test.go",
-      "line": 244
+      "line": 254
     },
     {
       "package": "node",
@@ -48525,7 +48560,7 @@
       "identifier": "TestRecordTurnsUnderConcurrency",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "node/case_record_turns_internal_test.go",
-      "line": 202
+      "line": 205
     },
     {
       "package": "node",
