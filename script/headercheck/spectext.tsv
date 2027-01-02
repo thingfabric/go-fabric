@@ -27,7 +27,7 @@
 AGENTS.md	fbbad5ba53ab	0
 AI_POLICY.md	9d9d1d166487	0
 AUTHORS	7d09478b3d32	0
-CHANGELOG.md	444efcb4481c	0
+CHANGELOG.md	b69388deca4c	0
 CLA.md	1b9d6c99dcb0	0
 CLAUDE.md	8f7643143f7f	0
 CONTRIBUTING.md	c4ad7baa1675	0
@@ -826,10 +826,10 @@ client/discovery/service.go	8e514f78003f	0
 client/discovery/service_targets_bound_test.go	2f0418620172	0
 client/discovery/service_test.go	0409757d03ba	0
 client/discovery/session.go	02300991e210	0
-client/discovery/session_kinds.go	3b2522aafb03	0
+client/discovery/session_kinds.go	dbbaae35b53c	0
 client/discovery/session_parity_matterjs_test.go	f2e544aed410	0
 client/discovery/session_prepare_bound_test.go	60ed0b6093e8	0
-client/discovery/session_race_test.go	4b80b4f1ccfd	0
+client/discovery/session_race_test.go	a3aaf1094a74	0
 client/discovery/solicitor.go	7c85b387ac27	0
 client/discovery/solicitor_test.go	bafb03640771	0
 client/discovery/srv_target_test.go	cbbd22314134	0
@@ -3778,8 +3778,8 @@ controller/pair_not_persisted_test.go	105933dc54e3	0
 controller/pair_options_internal_test.go	11a0a8e02ea9	0
 controller/pair_progress_serial_test.go	a348ca523b61	0
 controller/pair_progress_test.go	8f2c912adca3	0
-controller/pair_race.go	53762cd50443	0
-controller/pair_race_internal_test.go	379f3c8c4fc5	0
+controller/pair_race.go	78f8e134fa2b	0
+controller/pair_race_internal_test.go	910ed4733646	0
 controller/pair_race_order_internal_test.go	cf8ed0a53a75	0
 controller/pair_race_pase_budget_test.go	275806c30116	0
 controller/pair_race_test.go	4a700f9ed95f	0
@@ -6197,7 +6197,7 @@ script/headercheck/ledger.go	097f72cac0f9	0
 script/headercheck/ledger_test.go	6a74c1b958e7	0
 script/headercheck/licences.tsv	17e5099abc3e	0
 script/headercheck/lists.go	17de0f5eea9e	0
-script/headercheck/lists.tsv	037ae867b848	0
+script/headercheck/lists.tsv	e407a4376525	0
 script/headercheck/lists_test.go	5a4ec745daa3	0
 script/headercheck/main.go	8fdff53798bf	0
 script/headercheck/overlap.go	9586efa124ff	0

@@ -1,6 +1,6 @@
 {
   "root_set": "test-seeded: Test*/Benchmark*/Fuzz*/Example* functions of every test package and the package initializer of each such package (this module is a library; its example programs are one host's composition, not a production root set)",
-  "entry_points": 14518,
+  "entry_points": 14519,
   "initializers": 472,
   "entry_packages": [
     ".",
@@ -381,8 +381,8 @@
     "transport/udp"
   ],
   "summary": {
-    "total_exported": 31851,
-    "reachable": 23850,
+    "total_exported": 31852,
+    "reachable": 23851,
     "whitelisted": 7986,
     "unreachable": 15
   },
@@ -25656,7 +25656,7 @@
       "identifier": "TestAttemptContext",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/pair_race_internal_test.go",
-      "line": 16
+      "line": 15
     },
     {
       "package": "controller",
