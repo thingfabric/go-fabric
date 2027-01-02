@@ -11,6 +11,8 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+
+	"thingfabric.dev/go-fabric/internal/storeseam"
 )
 
 // A store held for a look at it belongs to the holder until the release, and the
@@ -163,4 +165,38 @@ func TestALookLeavesACopyAsItIs(t *testing.T) {
 	if left, _ := os.ReadDir(filepath.Dir(path)); len(left) != 2 {
 		t.Errorf("beside the copy lies %v", left)
 	}
+}
+
+// A store says itself whether its file gives its secrets away.
+func TestAStoreTellsWhetherItIsSealed(t *testing.T) {
+	ctx := context.Background()
+	db, err := OpenSQLite(filepath.Join(t.TempDir(), "matter.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = db.Close() }()
+	want := func(when string, state storeseam.SecretState) {
+		t.Helper()
+		if got, err := secretState(ctx, db); err != nil || got != state {
+			t.Errorf("%s: state %d, %v, want %d", when, got, err, state)
+		}
+	}
+	want("no store", storeseam.SecretNone)
+	if err := Apply(ctx, db, nil); err != nil {
+		t.Fatal(err)
+	}
+	want("no sealer", storeseam.SecretClear)
+	sealer, err := NewAESGCMSealer(make([]byte, 32))
+	if err != nil {
+		t.Fatal(err)
+	}
+	sealed, err := NewSealed(ctx, db, sealer)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want("sealed", storeseam.SecretSafe)
+	if err := sealed.SetMetadataCounter(ctx, metadataKeySealScrubOwed, 1); err != nil {
+		t.Fatal(err)
+	}
+	want("its scrub owed", storeseam.SecretScrubOwed)
 }

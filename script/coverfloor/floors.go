@@ -305,7 +305,7 @@ var floors = []packageFloor{
 	{pkg: "thingfabric.dev/go-fabric/internal/idvalue", min: 100},
 	{pkg: "thingfabric.dev/go-fabric/internal/serverlife", min: 100},
 	{pkg: "thingfabric.dev/go-fabric/internal/sessionturn", min: 100},
-	{pkg: "thingfabric.dev/go-fabric/internal/smalldisk", min: 0, why: "what runs of it is the system's: a disk image on macOS, a tmpfs on Linux where the tests are root, and a skip elsewhere"},
+	{pkg: "thingfabric.dev/go-fabric/internal/smalldisk", min: 0, spread: 90, why: "what runs of it is the system's: a disk image on macOS, a tmpfs on Linux where the tests are root, and a skip elsewhere"},
 	{pkg: "thingfabric.dev/go-fabric/internal/specbase", min: 100},
 	{pkg: "thingfabric.dev/go-fabric/internal/timedstate", min: 100},
 	{pkg: "thingfabric.dev/go-fabric/internal/destguard", min: 92},
@@ -447,7 +447,7 @@ var floors = []packageFloor{
 	{pkg: "thingfabric.dev/go-fabric/secure/sessionparams", min: 100},
 	// The contract table (store/storetest) runs on SQLite here.
 	{pkg: "thingfabric.dev/go-fabric/store", min: 85},
-	{pkg: "thingfabric.dev/go-fabric/store/backup", min: 87},
+	{pkg: "thingfabric.dev/go-fabric/store/backup", min: 87, spread: 2, why: "the tests on a full disk skip where no small disk can be made"},
 	// Measured 99.5; the rest is a next-fabric-index counter a host overwrote out of
 	// range and nextFreeFrom's fall-through on a full table, which AddFabric refuses
 	// first.
