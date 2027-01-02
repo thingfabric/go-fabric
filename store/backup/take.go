@@ -488,6 +488,11 @@ func (d *Directory) endTake(ctx context.Context, t *taking, failure error) (err 
 	if s, err := readSnapshot(d.dir); err == nil && s != nil {
 		d.ours = s.id
 	}
+	_ = d.changeMark(func(m *mark) { // or the next start does
+		for _, e := range t.manifest.Files {
+			m.Unseen = without(m.Unseen, e.Name)
+		}
+	})
 	return nil
 }
 

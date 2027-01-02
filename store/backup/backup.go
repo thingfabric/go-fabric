@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
@@ -111,7 +112,7 @@ const (
 	// was written since the former snapshot was made is in the damaged file alone: worth
 	// an error in the log.
 	RestoredFormerOverDamaged
-	// Missing: there is no live file in a directory the daemon ran on, or the backup it
+	// Missing: there is no live file, though a start or a backup has seen one, in a directory the daemon ran on, or the backup it
 	// comes from could not copy it, and there is nothing to take in its place.
 	Missing
 	// Refused: see [Decision].Err.
@@ -137,7 +138,8 @@ type Decision struct {
 	// Err is why this file cannot start, with Reason Refused: it is as it was. The
 	// others can.
 	Err error
-	// SetAside reports that the file this one replaced is in [SetAside], under its name.
+	// SetAside reports that the file this one replaced is in [SetAside], under its name. It
+	// stays there until a later restore of the same one.
 	SetAside bool
 	// AsideInClear reports that a damaged file which is in [SetAside] may hold in clear
 	// what the store that starts has sealed: its secrets, or the root key a signer keeps
@@ -199,7 +201,9 @@ type Directory struct{ *state }
 //
 // Begin holds the instance lock of every store it decides on and refuses with a
 // [*store.LockError] while one is open, or while another process starts on the directory or
-// makes its backup. Between those calls nothing keeps a second process off: one alone
+// makes its backup. A store whose lock cannot be had for another reason, a symbolic link that
+// leads nowhere for one, is [Refused], and the others start; only where a snapshot is to
+// restore it that is an error of Begin, for the next start would take the live file. Between those calls nothing keeps a second process off: one alone
 // uses the package on a directory. In a directory of the daemon's own without a
 // snapshot it writes one setting into each store and [Marker], by which the next start
 // knows the store again ([PutBack]), and nothing else that an open of the stores would not.
@@ -230,8 +234,10 @@ type beginning struct {
 	cut    bool // steps ended the start
 	checks map[string]func([]byte) error
 	held   map[string]*storeseam.Held
-	snap   *snapshot
-	lay    map[string]fs.FileInfo
+	// lockless is why a store that is not in held could not be locked.
+	lockless map[string]error
+	snap     *snapshot
+	lay      map[string]fs.FileInfo
 	// marked: the marker is there. mark is its content, or that of the decision under
 	// way, and onDisk what the disk has of it: again says that a start that was cut short
 	// made it, named that it is there, and unnamed why what is about to change is not.
@@ -291,7 +297,7 @@ func begin(ctx context.Context, dir string, set Set, steps steps) (d *Directory,
 	}
 	defer release()
 	d = &Directory{known}
-	b := &beginning{dir: dir, d: d, checks: map[string]func([]byte) error{}, held: map[string]*storeseam.Held{}}
+	b := &beginning{dir: dir, d: d, checks: map[string]func([]byte) error{}, held: map[string]*storeseam.Held{}, lockless: map[string]error{}}
 	if steps != nil {
 		b.steps = func(step string) bool {
 			b.cut = b.cut || steps(step)
@@ -394,6 +400,16 @@ func (b *beginning) hold(name string) error {
 	return nil
 }
 
+// tryHold is hold for a store the others can start without. Only one that is open fails.
+func (b *beginning) tryHold(name string) error {
+	err := b.hold(name)
+	if err == nil || errors.Is(err, store.ErrLocked) {
+		return err
+	}
+	b.lockless[name] = err
+	return nil
+}
+
 func (b *beginning) release() {
 	for _, h := range b.held {
 		h.Release()
@@ -409,7 +425,7 @@ func (b *beginning) look(ctx context.Context, items []*item) (err error) {
 	}
 	for _, it := range items {
 		if it.Store {
-			if err := b.hold(it.Name); err != nil {
+			if err := b.tryHold(it.Name); err != nil {
 				return err
 			}
 		}
@@ -459,7 +475,7 @@ func (b *beginning) look(ctx context.Context, items []*item) (err error) {
 	}
 	for _, e := range b.snap.manifest.Missed {
 		if e.Store {
-			if err := b.hold(e.Name); err != nil {
+			if err := b.tryHold(e.Name); err != nil {
 				return err
 			}
 		}
@@ -549,6 +565,10 @@ func (b *beginning) decide(ctx context.Context, items []*item) ([]*item, error) 
 	}
 	for _, it := range items {
 		it.LiveTime = b.liveTime(it.Name)
+		if err := b.lockless[it.Name]; err != nil { // the role's open would fail on the same
+			it.unread, it.Reason, it.Err = true, Refused, fmt.Errorf("backup: %s: %w", it.Name, err)
+			continue
+		}
 		if err := b.lookForPutBack(ctx, it); err != nil {
 			return nil, err
 		}
@@ -715,7 +735,7 @@ func (b *beginning) whyMissing(name string) Reason {
 // first of them is linked into the folder of what is set aside.
 func (b *beginning) ownersAlone(items []*item) {
 	for _, it := range items {
-		if it.Store && !b.taken(it.Name) {
+		if it.Store && !b.taken(it.Name) && b.held[it.Name] != nil {
 			path := b.held[it.Name].Path
 			for _, p := range []string{path, path + "-wal", path + "-shm", path + "-journal"} {
 				it.ModeErr = errors.Join(it.ModeErr, ownersAlone(b.dir, p))
@@ -1123,6 +1143,54 @@ func (d *Directory) remove() error {
 	d.renamed(s.id, id)
 	d.ours = "" // the archiver is through with it
 	return err
+}
+
+// Entry is a store or plain file the directory knows, see [Directory.Entries].
+type Entry struct {
+	// Name is the file; Store tells a store from a plain file.
+	Name  string
+	Store bool
+	// There reports that a file of the name lies in the directory.
+	There bool
+}
+
+// Entries are the stores and plain files the directory knows, by name: those a start or
+// [Directory.Opened] took over or still has to, and those the snapshot that lies there has
+// a copy of. A plain file nobody has seen yet is not among them. One that is not There was
+// deleted without a [Directory.Forget], or lost: a host that knows it to be gone for good
+// gives it up with that, and [Directory.Take] no longer names it ([ErrLeftOut]).
+func (d *Directory) Entries() ([]Entry, error) {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	m, there, err := d.readMarker()
+	if err == nil && !there {
+		err = ErrNotBegun
+	}
+	var s *snapshot
+	if err == nil {
+		s, err = readSnapshot(d.dir)
+	}
+	if err != nil {
+		return nil, fmt.Errorf("backup: entries: %w", err)
+	}
+	stores := map[string]bool{}
+	if s != nil && s.err == nil {
+		for _, e := range s.manifest.Files {
+			stores[e.Name] = e.Store
+		}
+	}
+	for _, name := range slices.Concat(m.Taken, m.Owed) {
+		if m.had(name) {
+			stores[name] = !slices.Contains(m.Files, name)
+		}
+	}
+	entries := make([]Entry, 0, len(stores))
+	for _, name := range slices.Sorted(maps.Keys(stores)) {
+		// What cannot be looked at is there.
+		lies, err := exists(filepath.Join(d.dir, name))
+		entries = append(entries, Entry{Name: name, Store: stores[name], There: lies || err != nil})
+	}
+	return entries, nil
 }
 
 // Standing reports whether a snapshot lies in dir: a backup is under way, the hook

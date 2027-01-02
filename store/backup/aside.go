@@ -15,8 +15,8 @@ import (
 )
 
 const (
-	// asideID is the file in [asideNew], and then in [SetAside], that names the snapshot
-	// whose restore sets the files aside.
+	// asideID is the file beside what was set aside of a store or file, in a folder of its
+	// own in [asideNew] and then in [SetAside]. It names the snapshot whose restore did it.
 	asideID = ".snapshot-id"
 	// asidePart begins the name of a folder in [asideNew] that is not complete.
 	asidePart = ".part-"
@@ -30,18 +30,21 @@ func (b *beginning) asideID(it *item) string {
 	return it.former
 }
 
+// asideOf is the folder of what was set aside of name, in [asideNew] or [SetAside].
+func (b *beginning) asideOf(folder, name string) string { return filepath.Join(b.path(folder), name) }
+
 // isAside reports whether the file name that lay there before the restore id is kept.
 func (b *beginning) isAside(name, id string) bool {
-	for _, folder := range []string{asideNew, SetAside} {
-		by, err := os.ReadFile(filepath.Join(b.path(folder), asideID)) //nolint:gosec // the package's own folder
-		if err != nil || string(by) != id {
-			continue
-		}
-		if there, err := exists(filepath.Join(b.path(folder), name)); err == nil && there {
-			return true
-		}
+	return b.isAsideIn(asideNew, name, id) || b.isAsideIn(SetAside, name, id)
+}
+
+func (b *beginning) isAsideIn(folder, name, id string) bool {
+	by, err := os.ReadFile(filepath.Join(b.asideOf(folder, name), asideID)) //nolint:gosec // the package's own folder
+	if err != nil || string(by) != id {
+		return false
 	}
-	return false
+	there, err := exists(filepath.Join(b.asideOf(folder, name), name))
+	return err == nil && there
 }
 
 // setAside keeps the live file of it, which is at path, in [asideNew]. The file stays at
@@ -56,23 +59,28 @@ func (b *beginning) setAside(ctx context.Context, it *item, path string) error {
 		return err
 	}
 	id := b.asideID(it)
-	folder := b.path(asideNew)
-	if by, err := os.ReadFile(filepath.Join(folder, asideID)); err != nil || string(by) != id { //nolint:gosec // the package's own folder
-		// Of another restore: what it replaced is kept before this one begins.
-		b.keepAside(nil)
-		if err := errors.Join(os.RemoveAll(folder), os.Mkdir(folder, 0o700)); err != nil {
-			return err
-		}
-		if err := errors.Join(atomicfile.WriteFile(filepath.Join(folder, asideID), []byte(id)), syncFolder(b.dir)); err != nil {
-			return err
-		}
+	if b.isAsideIn(asideNew, it.Name, id) {
+		it.SetAside = true
+		return nil
 	}
-	if done, err := exists(filepath.Join(folder, it.Name)); err != nil || done {
-		it.SetAside = done
+	// What another restore replaced is kept before this one begins.
+	if err := b.keep(it.Name); err != nil {
+		return err
+	}
+	folder := b.path(asideNew)
+	if err := os.Mkdir(folder, 0o700); err == nil {
+		err = syncFolder(b.dir)
+		if err != nil {
+			return err
+		}
+	} else if !errors.Is(err, fs.ErrExist) {
 		return err
 	}
 	part := filepath.Join(folder, asidePart+it.Name)
 	if err := errors.Join(os.RemoveAll(part), os.Mkdir(part, 0o700)); err != nil {
+		return err
+	}
+	if err := atomicfile.WriteFile(filepath.Join(part, asideID), []byte(id)); err != nil {
 		return err
 	}
 	suffixes := []string{""}
@@ -90,49 +98,64 @@ func (b *beginning) setAside(ctx context.Context, it *item, path string) error {
 	if err := b.steps.before("keep " + it.Name + " set aside"); err != nil {
 		return err
 	}
-	if err := os.Rename(part, filepath.Join(folder, it.Name)); err != nil {
+	if err := os.Rename(part, b.asideOf(asideNew, it.Name)); err != nil {
 		return err
 	}
 	it.SetAside = true
 	return syncFolder(folder)
 }
 
-// keepAside gives what was set aside the name [SetAside], in the place of what an
-// earlier restore left there, once the restore is through. A file that is still the live
-// one was not replaced, in a start that was cut short and whose snapshot is gone: it is
-// no copy, and goes. What fails here is made up for by the next start.
+// keepAside brings what was set aside into [SetAside], once the restore is through: each
+// store and file in the place of what an earlier restore of the same one left there, and
+// beside those of the others. What fails here is made up for by the next start.
 func (b *beginning) keepAside(items []*item) {
 	folder := b.path(asideNew)
 	entries, err := os.ReadDir(folder)
 	if err != nil {
 		return
 	}
-	kept := 0
 	for _, e := range entries {
-		name := e.Name()
-		if name == asideID { // stays, for [beginning.isAside]
+		if strings.HasPrefix(e.Name(), asidePart) {
+			_ = os.RemoveAll(filepath.Join(folder, e.Name()))
 			continue
 		}
-		if strings.HasPrefix(name, asidePart) || sameFile(filepath.Join(folder, name, name), b.path(name)) {
-			_ = os.RemoveAll(filepath.Join(folder, name))
-			continue
-		}
-		kept++
+		_ = b.keep(e.Name())
 	}
-	if kept == 0 {
-		_ = os.RemoveAll(folder)
-		return
-	}
-	if replaceFolder(b.dir, asideNew, SetAside, asideOld) != nil {
-		return
-	}
+	_ = os.Remove(folder) // when it is empty
 	for _, it := range items {
 		if it.SetAside {
-			if there, err := exists(filepath.Join(b.path(SetAside), it.Name)); err != nil || !there {
-				it.SetAside = false
-			}
+			it.SetAside = b.isAside(it.Name, b.asideID(it)) || it.again
 		}
 	}
+}
+
+// keep is keepAside for name alone. A file that is still the live one was not replaced, in
+// a start that was cut short and whose snapshot is gone: it is no copy, and goes.
+func (b *beginning) keep(name string) error {
+	from, to := b.asideOf(asideNew, name), b.asideOf(SetAside, name)
+	if there, err := exists(from); err != nil || !there {
+		return err
+	}
+	if sameFile(filepath.Join(from, name), b.path(name)) {
+		return os.RemoveAll(from)
+	}
+	if err := os.Mkdir(b.path(SetAside), 0o700); err != nil && !errors.Is(err, fs.ErrExist) {
+		return err
+	}
+	// Until the new one has the name the next start finds it in [asideNew].
+	if err := errors.Join(os.RemoveAll(b.path(asideOld)), syncFolder(b.dir)); err != nil {
+		return err
+	}
+	if err := os.Rename(to, b.path(asideOld)); err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return err
+	}
+	if err := os.Rename(from, to); err != nil {
+		return err
+	}
+	if err := errors.Join(syncFolder(b.path(SetAside)), syncFolder(b.path(asideNew))); err != nil {
+		return err
+	}
+	return os.RemoveAll(b.path(asideOld))
 }
 
 func sameFile(a, b string) bool {

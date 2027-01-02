@@ -38,6 +38,8 @@ type mark struct {
 	Taken []string `json:"taken,omitempty"`
 	// Files are those of Taken and Owed that are plain files, not stores.
 	Files []string `json:"files,omitempty"`
+	// Unseen are those of Files that no start and no backup has found a file of.
+	Unseen []string `json:"unseen,omitempty"`
 	// Owed are the stores that were here and that a start has still to take over: the
 	// file was missing or damaged, or its numbers could not be raised.
 	Owed []string `json:"owed,omitempty"`
@@ -81,7 +83,7 @@ type untold struct {
 }
 
 func (m mark) clone() mark {
-	m.Taken, m.Files = slices.Clone(m.Taken), slices.Clone(m.Files)
+	m.Taken, m.Files, m.Unseen = slices.Clone(m.Taken), slices.Clone(m.Files), slices.Clone(m.Unseen)
 	m.Owed, m.Forgetting, m.InFile = slices.Clone(m.Owed), slices.Clone(m.Forgetting), slices.Clone(m.InFile)
 	m.Changing, m.Untold, m.Started = maps.Clone(m.Changing), maps.Clone(m.Untold), maps.Clone(m.Started)
 	m.Restored = maps.Clone(m.Restored) // its lists are never changed in place
@@ -90,12 +92,13 @@ func (m mark) clone() mark {
 
 // had reports whether there was a file of the name.
 func (m *mark) had(name string) bool {
-	return slices.Contains(m.Taken, name) || slices.Contains(m.Owed, name)
+	return (slices.Contains(m.Taken, name) || slices.Contains(m.Owed, name)) && !slices.Contains(m.Unseen, name)
 }
 
 // take lists the store name as taken over.
 func (m *mark) take(name string) {
 	m.Taken, m.Owed, m.Files = with(m.Taken, name), without(m.Owed, name), without(m.Files, name)
+	m.Unseen = without(m.Unseen, name)
 }
 
 // start has the store name carry the name id of a start, "" for none.
@@ -127,6 +130,7 @@ func (m *mark) owe(name string) {
 // drop takes name off for good.
 func (m *mark) drop(name string) {
 	m.Taken, m.Owed, m.Files = without(m.Taken, name), without(m.Owed, name), without(m.Files, name)
+	m.Unseen = without(m.Unseen, name)
 	delete(m.Changing, name)
 	delete(m.Untold, name)
 	delete(m.Started, name)
@@ -160,7 +164,7 @@ func without(names []string, name string) []string {
 func (m mark) equal(o mark) bool {
 	norm := func(m mark) mark {
 		m = m.clone()
-		for _, list := range []*[]string{&m.Taken, &m.Files, &m.Owed, &m.Forgetting, &m.InFile} {
+		for _, list := range []*[]string{&m.Taken, &m.Files, &m.Unseen, &m.Owed, &m.Forgetting, &m.InFile} {
 			if len(*list) == 0 {
 				*list = nil
 			}
@@ -197,6 +201,7 @@ func readMark(path string) (m mark, there bool, err error) {
 	}
 	slices.Sort(m.Taken)
 	slices.Sort(m.Files)
+	slices.Sort(m.Unseen)
 	slices.Sort(m.Owed)
 	slices.Sort(m.InFile)
 	return m, true, nil
@@ -271,6 +276,9 @@ func (b *beginning) settle(m mark, items []*item) mark {
 			// A plain file has no numbers, so its name may stand without one.
 			if it.Reason != Refused {
 				m.takeFile(it.Name)
+			}
+			if it.Reason == New {
+				m.Unseen = with(m.Unseen, it.Name)
 			}
 		case it.Source != None && it.NumbersErr == nil:
 			m.take(it.Name)

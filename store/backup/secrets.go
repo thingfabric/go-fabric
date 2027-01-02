@@ -139,6 +139,7 @@ func dropCopy(dir, path string) error {
 		return err
 	}
 	if folder := filepath.Dir(path); folder != "." {
+		_ = os.Remove(filepath.Join(dir, folder, asideID))
 		_ = os.Remove(filepath.Join(dir, folder)) // when it was the last
 	}
 	return nil
