@@ -85,12 +85,6 @@
     "error": "ambiguous"
   },
   {
-    "file": "notes/parity/by_design.md",
-    "line": 11763,
-    "citation": "packages/ws-controller/src/controller/webRtcSessionStreams.ts:320",
-    "error": "file not found"
-  },
-  {
     "file": "notes/parity/matter_behaviour_findings.md",
     "line": 55,
     "citation": "ValueValidator.ts:392-467",

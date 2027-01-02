@@ -1,6 +1,6 @@
 {
   "root_set": "test-seeded: Test*/Benchmark*/Fuzz*/Example* functions of every test package and the package initializer of each such package (this module is a library; its example programs are one host's composition, not a production root set)",
-  "entry_points": 14463,
+  "entry_points": 14474,
   "initializers": 472,
   "entry_packages": [
     ".",
@@ -381,9 +381,9 @@
     "transport/udp"
   ],
   "summary": {
-    "total_exported": 31791,
-    "reachable": 23827,
-    "whitelisted": 7949,
+    "total_exported": 31809,
+    "reachable": 23835,
+    "whitelisted": 7959,
     "unreachable": 15
   },
   "by_package": [
@@ -26832,7 +26832,7 @@
       "identifier": "TestCandidatesStopWithTheirSession",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/camera/raw_session_internal_test.go",
-      "line": 179
+      "line": 182
     },
     {
       "package": "controller/camera",
@@ -27133,7 +27133,7 @@
       "identifier": "TestMissedSessionSweep",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/camera/raw_session_internal_test.go",
-      "line": 344
+      "line": 347
     },
     {
       "package": "controller/camera",
@@ -27175,7 +27175,7 @@
       "identifier": "TestOfferLeftOnTheCameraIsSwept",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/camera/raw_session_internal_test.go",
-      "line": 270
+      "line": 273
     },
     {
       "package": "controller/camera",
@@ -27560,14 +27560,14 @@
       "identifier": "TestSessionOpenedComesBeforeTheFirstSignal",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/camera/raw_session_internal_test.go",
-      "line": 38
+      "line": 41
     },
     {
       "package": "controller/camera",
       "identifier": "TestSessionOpenedIsForTheSessionAnOfferOpened",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/camera/raw_session_internal_test.go",
-      "line": 83
+      "line": 86
     },
     {
       "package": "controller/camera",
@@ -30214,6 +30214,13 @@
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/client/sqlstore/seal_upgrade_steps_internal_test.go",
       "line": 148
+    },
+    {
+      "package": "controller/client/sqlstore",
+      "identifier": "TestTheRegistryTellsWhetherItIsSealed",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "controller/client/sqlstore/schema_state_internal_test.go",
+      "line": 15
     },
     {
       "package": "controller/client/sqlstore",
@@ -52225,6 +52232,20 @@
     },
     {
       "package": "store",
+      "identifier": "TestAHeldStoreIsLookedAtBeforeItIsOpened",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "store/hold_internal_test.go",
+      "line": 18
+    },
+    {
+      "package": "store",
+      "identifier": "TestALookLeavesACopyAsItIs",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "store/hold_internal_test.go",
+      "line": 129
+    },
+    {
+      "package": "store",
       "identifier": "TestEndpointKeyedStateIsTheSchemas",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "store/endpoint_records_internal_test.go",
@@ -52309,6 +52330,13 @@
     },
     {
       "package": "store",
+      "identifier": "TestTheNumbersOfAStoreInPlaceRiseOncePerDecision",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "store/hold_internal_test.go",
+      "line": 92
+    },
+    {
+      "package": "store",
       "identifier": "TestWriteSnapshotFailures",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "store/snapshot_internal_test.go",
@@ -52372,6 +52400,13 @@
     },
     {
       "package": "store/backup",
+      "identifier": "TestARestoreKeepsTheCopyOfAnUnfinishedMigration",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "store/backup/takeover_internal_test.go",
+      "line": 114
+    },
+    {
+      "package": "store/backup",
       "identifier": "TestARestoreOnAFullDisk",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "store/backup/numbers_internal_test.go",
@@ -52397,6 +52432,13 @@
       "reason": "auto-whitelist:pattern=test-file",
       "file": "store/backup/numbers_internal_test.go",
       "line": 311
+    },
+    {
+      "package": "store/backup",
+      "identifier": "TestAStoreNamedAfterTheMarkerIsTakenOver",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "store/backup/takeover_internal_test.go",
+      "line": 20
     },
     {
       "package": "store/backup",
@@ -52484,6 +52526,13 @@
     },
     {
       "package": "store/backup",
+      "identifier": "TestNoCopyInClearOutlivesTheSealing",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "store/backup/takeover_internal_test.go",
+      "line": 263
+    },
+    {
+      "package": "store/backup",
       "identifier": "TestOpenedRemovesWhatTheStartFound",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "store/backup/take_internal_test.go",
@@ -52519,6 +52568,13 @@
     },
     {
       "package": "store/backup",
+      "identifier": "TestTheFirstCopyStaysWhileAMigrationIsUnderWay",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "store/backup/takeover_internal_test.go",
+      "line": 82
+    },
+    {
+      "package": "store/backup",
       "identifier": "TestTheLastRestoreIsSetAside",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "store/backup/begin_internal_test.go",
@@ -52544,6 +52600,20 @@
       "reason": "auto-whitelist:pattern=test-file",
       "file": "store/backup/take_internal_test.go",
       "line": 271
+    },
+    {
+      "package": "store/backup",
+      "identifier": "TestWhatIsTakenOverIsItsOwnersAlone",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "store/backup/takeover_internal_test.go",
+      "line": 151
+    },
+    {
+      "package": "store/backup",
+      "identifier": "TestWhichCopiesOfASealedStoreStay",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "store/backup/takeover_internal_test.go",
+      "line": 314
     },
     {
       "package": "store/memstore",
