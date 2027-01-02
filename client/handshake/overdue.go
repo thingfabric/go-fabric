@@ -21,7 +21,7 @@ import (
 // half a day.
 //
 // The number is this module's judgement, the one the commissioner takes for its
-// own requests of this kind (controller/commissioner/overdue.go).
+// own requests of this kind (internal/commissionbound).
 const committedWait = 5 * time.Minute
 
 // errOverdue is the cause of a context committedWait ended.

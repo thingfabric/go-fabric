@@ -1229,7 +1229,7 @@ and `TestColorControlPrimaries`.
 
 **Withdrawn 2026-12-09: no divergence any more.** The entry recorded that a bridged endpoint whose host left `endpoint.Spec.VendorName` empty served the node's own BasicInformation VendorName (`endpoint.Config.VendorName`). That fallback and the field are gone: the attribute is served only when the host states it (`endpoint/materialize.go`), as matter.js's bridged server backfills `uniqueId` alone (`packages/node/src/behaviors/bridged-device-basic-information/BridgedDeviceBasicInformationServer.ts:39-43` at `db91886c`), `validateBasicInfoAttributes` sets nothing (`packages/node/src/behaviors/basic-information/basic-information-validators.ts:29-57`), and an optional attribute without a state value is not listed (`isImplemented = state[name] !== undefined`, `packages/node/src/behavior/cluster/ValidatedElements.ts:252`, skipped when not mandatory, `:269-274`). Pinned by `endpoint:TestParityMatterJS_BridgedVendorNameComesFromTheHost` ("and nothing else"). The entry's Apple Home sentence (a bridged accessory projected only when VendorName, ProductName, VendorID and ProductID are all set) stands in no reference source and is unverified.
 
-### BD-Matter-ControllerProgressAndUpdateEvents — two Go-named commissioning steps and the Go-only update events
+### BD-Matter-ControllerProgressAndUpdateEvents — Go-named commissioning steps, a report of the commit cut-off, and the Go-only update events
 
 `controller.PairOptions.Progress` reports matter.js's commissioning steps by
 their names and numbers (`ControllerCommissioningFlow.ts:536-656` at
@@ -1240,7 +1240,21 @@ itself: `Discovery` 2.1 and `PASE` 2.2 (`controller/commissioner/progress.go`).
 Nor does it name the node's start after the flow (the initial read and the
 default subscription, `CommissioningClient.ts:343-361`), which the module
 reports as `Subscribe` 21.1 from `client.Registry.Commission`. It is never
-skipped, and as in matter.js a failed step is the last report.
+skipped, and as in matter.js a failed step is the last report. Step 20.1 has one
+report more, `uncancelable` (`StepUncancelable`): matter.js sets its cut-off for
+a cancel (`#commitStarted`,
+`packages/protocol/src/peer/ControllerCommissioningFlow.ts:2176` at
+`2fc8945be`) in a private field that only its own request signal reads (`:558`). Here the flow looks at the caller's context for
+the last time, makes the report, and sends CommissioningComplete, in this order
+and with nothing in between, so a host that offers a cancel knows from when on
+it is too late; the order of the commands to the device is unchanged. The two
+senders beside the flow, `client.Registry.CompleteCommissioning` and
+`ResumeCommissioning`, make the same report; the end of a certificate update
+(`commissioner.Commissioner.UpdateOperationalCertificate`) is no commissioning
+and has no progress. Pinned by `controller/commissioner:TestCancelAroundTheCutOff`,
+`TestCancelRacesTheCutOff`, `controller:TestPairCancelAroundTheCutOff`,
+`TestPairUncancelableReportedOnce`, `controller/client:TestCompleteCommissioningCutOff`
+and `TestResumeCommissioningCutOff`.
 `softwareupdate.Manager.Observe` mirrors the four events of
 `SoftwareUpdateManager.ts:2280-2309` at `db91886c` (`updateAvailable` :1258,
 `updateApplying` :2047, `updateDone` and `updateFailed` through `#dequeue`
@@ -8909,14 +8923,18 @@ bound reaches nothing. Nor does it reach the node's start and its initial
 read: matter.js starts the node without the signal (`await node.start()`,
 `CommissioningClient.ts:375`; no cancel once CommissioningComplete
 is on its way, `:1282`), so `Registry.Commission` bounds
-the commissioner's flow alone and starts the node under ctx, and `Pair`
+the commissioner's flow alone, and `Pair`
 bounds its BLE connection and the node's lookup and hands the bound's rest
 to `CommissionOptions.CommissionTimeout` — one implementation,
 `internal/commissionbound`. The end is an error that is
 `context.DeadlineExceeded`. Not an Ahead row: matter.js models the path and
 the behaviour the option triggers, and lacks only the duration, with no
-marker line. Reason: a host that bounds a commissioning cannot use a ctx
-deadline, which would also cut the start after the commit. Pinned by
+marker line. Reason: a ctx deadline bounds `Pair`'s search as well, and runs on
+the wall clock. ctx itself ends at the same cut-off: after it the saves and the
+node's start run under the registry's lifetime alone
+(`controller/client/unfinished_commissioning.go`, `pastTheCutOff`), so a
+cancel that came too late leaves a node that is started and subscribed. Pinned by
+`controller:TestPairCancelAroundTheCutOff`,
 `controller:TestRegistryCommissionTimeout`,
 `TestRegistryCommissionTimeoutPastTheCommit`,
 `TestPairDiscoveredCommissionTimeout`,
@@ -9913,7 +9931,7 @@ and what follows it without the caller's signal
 (`packages/protocol/src/peer/ControllerCommissioningFlow.ts:557-559`, `#completeCommissioning` `:2176` at
 `2fc8945be`), and the exchange's schedule is the bound. The commissioner here
 keeps the cut-off and gives each such request at most five minutes
-(`uncancelableWait`, `controller/commissioner/overdue.go`), the end of the
+(`UncancelableWait`, `internal/commissionbound/uncancelable.go`), the end of the
 fail-safe and the requests of a certificate update too; a device silent that
 long counts as one that stopped responding. The handshakes
 hold their steps of this kind to the same time (`committedWait`,
@@ -9923,7 +9941,7 @@ The number is this module's judgement in both places. Reasoning: a device that
 states the longest interval and withholds one acknowledgement would otherwise
 hold the call for months. Who sees it: a caller whose device answers later than that. Pinned by
 `controller/commissioner:TestCommissionStepsPastTheCutOffAreBounded`,
-`TestFailsafeEndIsBounded` and `TestUncancelable`, and by
+`TestFailsafeEndIsBounded`, `internal/commissionbound:TestUncancelable`, and by
 `client/handshake:TestPASEPastPake3IsBounded` and `TestFailureReportIsBounded`.
 
 ### BD-Matter-Controller-DnssdCacheBounded — the controller's DNS-SD cache holds at most 8192 records and 8 MiB of names and values

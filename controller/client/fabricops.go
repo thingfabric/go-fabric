@@ -121,8 +121,8 @@ type CommissionOptions struct {
 	// most 2 s (matter.js CANCELED_EXPIRY_WAIT) — and ends with an error
 	// that is context.DeadlineExceeded; once CommissioningComplete was
 	// sent it no longer ends the commissioning (matter.js's commit
-	// cut-off), and unlike a ctx deadline it does not cut the node's start
-	// that follows, which runs under ctx alone. matter.js calls
+	// cut-off), nor the node's start that follows, as ctx does not.
+	// matter.js calls
 	// node.start() without the abort signal (CommissioningClient.ts:375 at
 	// 2fc8945be). Zero (or less) sets none, as matter.js's commissionNode
 	// sets no overall deadline
@@ -162,6 +162,11 @@ var defaultCASEConnectionTiming = Timing{
 // from then on, or whose device does not answer any more
 // ([*commissioner.UnconfirmedError]), has the node as
 // [Node.CommissioningUnfinished] (by_design BD-Matter-CommissioningNote).
+//
+// ctx, its deadline too, ends the commission until the report
+// commissioner.StepUncancelable, right before CommissioningComplete goes out.
+// From then on only the registry's end does, for the node's start as well:
+// what follows the device's answer runs to its end.
 //
 // The node's start is reported through o.Progress as the step
 // commissioner.StepSubscribe 21.1 — started, then succeeded or failed with
@@ -209,8 +214,8 @@ func (r *Registry) commission(ctx context.Context, h *held, o CommissionOptions)
 		opts.CASEConnectionTiming = &t
 	}
 	// CommissionTimeout bounds the commissioner's flow alone: past the
-	// commit cut-off the flow no longer hears it, and the node's start
-	// below runs under ctx, as matter.js starts the node without the
+	// commit cut-off the flow hears neither it nor ctx, and what follows the
+	// flow does not either: matter.js starts the node without the
 	// commissioning's abort signal (CommissioningClient.ts:308, :375 at
 	// 2fc8945be).
 	if unfinished {
@@ -224,6 +229,8 @@ func (r *Registry) commission(ctx context.Context, h *held, o CommissionOptions)
 	if err != nil {
 		return note.failed(ctx, ended(err))
 	}
+	ctx, end := r.pastTheCutOff(ctx)
+	defer end()
 	if r.leavingRegistry(h) {
 		return r.commissionedGone(ctx, h, res.Address)
 	}
@@ -258,16 +265,23 @@ func (r *Registry) commission(ctx context.Context, h *held, o CommissionOptions)
 	}
 	r.log.InfoContext(bctx, "matter.controller.client.registry.commissioned", slog.String("node", n.ID()), slog.String("peer", peerAddressString(res.Address)))
 	fire(ctx, n, "commissioned", &n.on.commissioned, &n.all.commissioned, struct{}{})
-	commissioner.SubscribeStep.Report(ctx, o.Progress, commissioner.StepStarted, nil)
-	if err := n.Start(ctx); err != nil {
-		if r.leavingRegistry(h) {
-			err = r.commissionedGone(ctx, h, res.Address)
+	return errors.Join(r.startCommissioned(ctx, h, o.Progress, func() error { return r.commissionedGone(ctx, h, res.Address) }), perr)
+}
+
+// startCommissioned starts h's node after its commissioning, reported as the
+// step commissioner.SubscribeStep. gone, when set, is the error of a node that
+// was deleted meanwhile.
+func (r *Registry) startCommissioned(ctx context.Context, h *held, progress func(context.Context, commissioner.Step), gone func() error) error {
+	commissioner.SubscribeStep.Report(ctx, progress, commissioner.StepStarted, nil)
+	phase, err := commissioner.StepSucceeded, h.node.Start(ctx)
+	if err != nil {
+		phase = commissioner.StepFailed
+		if gone != nil && r.leavingRegistry(h) {
+			err = gone()
 		}
-		commissioner.SubscribeStep.Report(ctx, o.Progress, commissioner.StepFailed, err)
-		return errors.Join(err, perr)
 	}
-	commissioner.SubscribeStep.Report(ctx, o.Progress, commissioner.StepSucceeded, nil)
-	return perr
+	commissioner.SubscribeStep.Report(ctx, progress, phase, err)
+	return err
 }
 
 // newlyCommission gives the node a commission's choices, which it saves with

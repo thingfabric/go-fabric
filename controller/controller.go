@@ -1618,9 +1618,13 @@ type PairOptions struct {
 	// and ends ([PairingStep]): the search for the device (skipped with
 	// Address), PASE, the commissioning steps under matter.js's names,
 	// then the node's start, "Subscribe" 21.1. A failed step is the last
-	// report. It runs on the pairing's goroutines — Pair's, and in a
+	// report. One report, [PairingUncancelable], says that a cancel comes
+	// too late from then on, for a host that offers one.
+	// It runs on the pairing's goroutines — Pair's, and in a
 	// discovery race each transport's search and each attempt — one call
-	// at a time. Pair waits for it, so it must not block. ctx is Pair's
+	// at a time. Pair waits for it, and the device's fail-safe runs on
+	// meanwhile, so it must not block. It may call the controller, but not
+	// wait for the end of this pairing. ctx is Pair's
 	// without its cancellation (an attempt's, within a discovery race): a
 	// notification, which the pairing's own ctx keeps governing.
 	Progress func(ctx context.Context, step PairingStep)
@@ -1676,8 +1680,8 @@ type PairOptions struct {
 	// cancellation is — the fail-safe's expiry waited for at most 2 s
 	// (matter.js CANCELED_EXPIRY_WAIT) — and ends with an error that is
 	// context.DeadlineExceeded; once CommissioningComplete was sent it no
-	// longer ends the commissioning (matter.js's commit cut-off), and the
-	// node's start runs under ctx alone. matter.js calls node.start()
+	// longer ends the commissioning (matter.js's commit cut-off), nor the
+	// node's start, as ctx does not ([PairingUncancelable]). matter.js calls node.start()
 	// without the abort signal (CommissioningClient.ts:375 at 2fc8945be). It is
 	// [client.CommissionOptions].CommissionTimeout's bound: Pair hands
 	// that option the rest of its own (go-fabric#675).
@@ -1694,7 +1698,8 @@ type PairOptions struct {
 	// commissioning of a device that was found; [PairOptions].
 	// CommissionTimeout bounds that, so the two compose: the search's
 	// bound, then the commissioning's. Zero (or less) is
-	// [DefaultPairTimeout]. ctx still bounds the whole pairing. It mirrors
+	// [DefaultPairTimeout]. ctx still bounds all of it, up to
+	// [PairingUncancelable]. It mirrors
 	// matter.js's discovery timeout, which bounds the scanners of one discovery
 	// together (packages/node/src/behavior/system/controller/discovery/
 	// Discovery.ts:290-306 at 2fc8945be) and no longer stops the device
@@ -1729,7 +1734,8 @@ type PairOptions struct {
 type PairingStep = commissioner.Step
 
 // PairingPhase is a [PairingStep]'s phase: started, then succeeded,
-// failed or skipped (commissioner.StepPhase).
+// failed or skipped (commissioner.StepPhase), and uncancelable in between
+// for the one step that sends CommissioningComplete.
 type PairingPhase = commissioner.StepPhase
 
 // The phases of a [PairingStep].
@@ -1738,6 +1744,12 @@ const (
 	PairingSucceeded PairingPhase = commissioner.StepSucceeded
 	PairingFailed    PairingPhase = commissioner.StepFailed
 	PairingSkipped   PairingPhase = commissioner.StepSkipped
+	// PairingUncancelable is reported once, right before
+	// CommissioningComplete goes out: from it on the end of Pair's ctx
+	// changes nothing any more, the node's start included, and a cancel
+	// that came before it ends the pairing without it
+	// (commissioner.StepUncancelable).
+	PairingUncancelable PairingPhase = commissioner.StepUncancelable
 )
 
 // Pair finds the commissionable device target names, commissions it into

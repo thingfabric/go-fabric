@@ -35,6 +35,13 @@ type CompleteOptions struct {
 	AutoSubscribe       AutoSubscribe
 	DefaultSubscription *SubscribeOptions
 	NoInitialRead       bool
+	// Progress, when set, hears the step commissioner.CompleteStep: started,
+	// then commissioner.StepUncancelable, from which on ctx no longer ends
+	// the completion, then succeeded or failed. It is called as
+	// commissioner.Options.Progress is, which hears the steps before it on
+	// the initiating commissioner; the node's start, which comes first here,
+	// is not reported. A failure before the step reports nothing.
+	Progress func(ctx context.Context, s commissioner.Step)
 }
 
 // CompleteCommissioning finishes, on this registry, a commissioning
@@ -163,19 +170,13 @@ func (r *Registry) complete(ctx context.Context, h *held, addr PeerAddress, o Co
 	if err := n.Start(ctx); err != nil {
 		return nil, err
 	}
-	// A device that is not reached was not told: the session comes first, so
-	// that an error behind it leaves the device's end of it open.
-	p := n.peer()
-	if p == nil {
-		return nil, ErrNotCommissioned
-	}
-	if _, err := p.Connect(ctx, peer.ConnectOptions{Network: peer.NetworkUnlimited}); err != nil {
-		return nil, err
-	}
-	code, text, err := completeOn(ctx, n)
-	if err := completionError(addr, code, text, err); err != nil {
+	if err := r.completeStep(ctx, n, o.Progress, func(code gencomm.CommissioningErrorEnum, text string, err error) error {
+		return completionError(addr, code, text, err)
+	}); err != nil {
 		return perr, err
 	}
+	ctx, end := r.pastTheCutOff(ctx)
+	defer end()
 	if r.leavingRegistry(h) {
 		return nil, &NodeGoneError{Node: n.ID(), Address: addr}
 	}

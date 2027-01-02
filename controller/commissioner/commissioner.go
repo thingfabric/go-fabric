@@ -245,8 +245,10 @@ type Options struct {
 	CASEConnectionTiming *peer.Timing
 	// Progress, when set, is called on the commissioning goroutine as
 	// each step starts and ends: [StepPASE] first, then the flow's steps
-	// in matter.js's order and names ([Step]). Commission waits for it,
-	// so it must not block. ctx is Commission's without its
+	// in matter.js's order and names ([Step]). From the report
+	// [StepUncancelable] on ctx no longer ends the commissioning.
+	// Commission waits for each call, and the device's fail-safe runs on
+	// meanwhile, so it must not block. It holds no lock of this module. ctx is Commission's without its
 	// cancellation: a notification, which the commissioning's own ctx
 	// keeps governing.
 	Progress func(ctx context.Context, s Step)

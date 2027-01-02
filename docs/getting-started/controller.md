@@ -353,8 +353,8 @@ after the search on its own (its end is an error that is
    as `PairOptions.CommissionTimeout` bounds `Pair`'s commissioning: on
    the controller's clock, ended as a cancellation with an error that is
    `context.DeadlineExceeded`, and without effect once
-   CommissioningComplete was sent: the node's start that follows runs
-   under the context alone.
+   CommissioningComplete was sent, for the node's start too. The end of
+   the context has no effect from there on either.
 
 Several devices can have the same discriminator. Steps 2 to 4 therefore
 run for every device the search finds, at once, and the first to accept
@@ -409,9 +409,10 @@ An invalid passcode is `ErrConfiguration` with both;
   established with `ReplaceSubscriptions` drops the default.
 - `NoInitialRead`: skips the initial read after commissioning.
 
-`PairOptions.Progress` (a `func(controller.PairingStep)`) follows the
+`PairOptions.Progress` (a `func(context.Context, controller.PairingStep)`) follows the
 pairing step by step: each step is reported `PairingStarted`, then
 `PairingSucceeded`, `PairingFailed` with the error, or `PairingSkipped`.
+One step has a report in between, `PairingUncancelable` (below).
 The steps carry matter.js's numbers and names
 (`ControllerCommissioningFlow.ts`): `GetInitialData` 0.1,
 `GeneralCommissioning.ArmFailsafe` 7.1,
@@ -428,12 +429,33 @@ with `PairOptions.Address` and a `Discovered` target) and `PASE` 2.2 are this mo
 they are reported first. `Subscribe` 21.1, also this module's, is
 reported last: the node's start, its initial read and default
 subscription. A failed step is the last report. The callback runs on `Pair`'s goroutine and must
-not block. `commissioner.Options.Progress` is the same hook one layer
-down.
+not block: the pairing waits for it while the device's fail-safe runs. No
+lock of the controller is held, so it may call the controller, but not wait
+for the pairing's end. `commissioner.Options.Progress` is the same hook one
+layer down.
+
+`PairingUncancelable` is for a host that offers a cancel. Step
+`GeneralCommissioning.Complete` reports it once, as the last thing before
+`CommissioningComplete` goes out, and not again when the command is
+retransmitted. A cancel of `Pair`'s context then comes too late:
+
+- A cancel before it ends the pairing. The report does not come and the
+  device is not told, so it drops the fabric.
+- Once the report comes, the command follows, and the end of the context, its
+  deadline too, changes nothing any more: not the answer that is waited for,
+  not the node's start. Only `Controller.Close` ends what is left.
+
+The context is looked at once, right before the report. A cancel that comes
+while the report is on its way is too late, and the report says so: take it as
+the answer, and not the order of your own calls. The report does not say that
+the device keeps the fabric; the end of the step does, or a
+`*commissioner.UnconfirmedError`. The command waits for the callback to return,
+and no cancel ends that wait. One that takes longer than what is left of the
+fail-safe costs the commissioning.
 
 ```go
 _, err := c.Pair(ctx, controller.ByCode(code), controller.PairOptions{
-	Progress: func(s controller.PairingStep) {
+	Progress: func(_ context.Context, s controller.PairingStep) {
 		log.Printf("%d.%d %s %s %v", s.Number, s.Sub, s.Name, s.Phase, s.Err)
 	},
 })
@@ -459,9 +481,9 @@ fail-safe answers the disarm with success and nothing happens). A
 device left armed would refuse a new commissioning until the fail-safe
 ran out.
 
-Once `CommissioningComplete` has been sent the context no longer stops
-the commissioning: that command and every step after it run on a
-context the caller cannot end — which drops the caller's deadline as
+Once `PairingUncancelable` was reported the context no longer stops
+the commissioning: `CommissioningComplete`, every step after it and the
+node's start run on a context the caller cannot end — which drops the caller's deadline as
 well; the exchange's own response timeout bounds each request — the
 device's answer decides, and a failure of the command is reported as
 itself. `CommissioningComplete` is sent on the unthrottled "unlimited"
@@ -492,7 +514,7 @@ claim lost to another candidate, and one that `EstablishPASE`'s
 candidate won PASE goes to the winner's attempt, whose outcome then
 decides.
 
-*Source: `controller/commissioner/flow.go` (`execute`, `expireFailsafe`, `requestContext`, `cancelError`, `completeCommissioning`, `validateAttestation`), `controller/commissioner/commissioner.go` (`transitionToCase`, `disarmPASE`, `giveUpPASE`, `EstablishPASE`), `controller/commissioner/connection.go` (`launch`), `client/discovery/session_kinds.go` (`raceKind.onCancel`).*
+*Source: `controller/commissioner/flow.go` (`execute`, `expireFailsafe`, `requestContext`, `cancelError`, `completeCommissioning`, `validateAttestation`), `controller/commissioner/commissioner.go` (`transitionToCase`, `disarmPASE`, `giveUpPASE`, `EstablishPASE`), `controller/commissioner/progress.go` (`StepUncancelable`), `controller/client/unfinished_commissioning.go` (`completeStep`, `pastTheCutOff`), `controller/commissioner/connection.go` (`launch`), `client/discovery/session_kinds.go` (`raceKind.onCancel`).*
 
 A second `Commission` of a commissioned node is `ErrAlreadyCommissioned`.
 A commission or decommission already running for that node is
@@ -532,7 +554,8 @@ them). The device may be on the fabric or may have gone back on its
 fail-safe's end. Decide with the methods of `Controller.Registry()`:
 
 - `Registry.ResumeCommissioning` finishes it with the device, which it asks on a
-  new session, and starts the node. It fails while the device is off, and for good when the device
+  new session, and starts the node. `client.ResumeOptions.Progress` hears both
+  steps, with the cut-off for a cancel as in a pairing. It fails while the device is off, and for good when the device
   dropped the fabric,
 - `Registry.Decommission` takes the fabric off the device and deletes the
   node,
@@ -1601,6 +1624,9 @@ failure before that command, or a response with an error code, deletes it.
 Without a response the device may be on the fabric: the node is returned with a
 `*commissioner.UnconfirmedError` and stays unfinished, as after a `Commission`
 that ends this way, for `Registry.ResumeCommissioning`.
+`client.CompleteOptions.Progress` hears the step
+`GeneralCommissioning.Complete`, with `commissioner.StepUncancelable` right
+before the command: a cancel of the context from then on changes nothing.
 
 ### The fabric label
 

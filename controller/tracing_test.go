@@ -74,7 +74,7 @@ func TestPairTracing(t *testing.T) {
 	// (2.1 and 21.1 run outside Commission), each ended with its result.
 	var want []string
 	for _, s := range l.steps {
-		if s.Phase == controller.PairingStarted || s.Name == "Discovery" || s.Name == "Subscribe" {
+		if s.Phase == controller.PairingStarted || s.Phase == controller.PairingUncancelable || s.Name == "Discovery" || s.Name == "Subscribe" {
 			continue
 		}
 		want = append(want, s.Name+" "+s.Phase.String())

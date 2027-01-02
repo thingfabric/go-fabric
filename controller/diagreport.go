@@ -222,8 +222,12 @@ func deviceInput(dev client.Device) func(*diagreport.Input) {
 	}
 }
 
-// progress records a step report.
+// progress records a step report; PairingUncancelable neither starts nor ends
+// one.
 func (rec *pairRecorder) progress(st PairingStep) {
+	if st.Phase == PairingUncancelable {
+		return
+	}
 	now := rec.clk.Now()
 	key := fmt.Sprintf("%d.%d %s", st.Number, st.Sub, st.Name)
 	reconnect := st.Name == stepReconnect
@@ -266,7 +270,7 @@ func (rec *pairRecorder) progress(st PairingStep) {
 	case PairingFailed:
 		s.Result = diagreport.StepFailed
 		rec.failedStep = st.Name
-	case PairingStarted:
+	case PairingStarted, PairingUncancelable:
 		// Handled above: a started step opens its entry and returns.
 	}
 	s.Error = rec.stepError(st.Err)
