@@ -3824,7 +3824,7 @@ controller/softwareupdate/consents.go	8f3acf5082d8	0
 controller/softwareupdate/doc.go	828c84ad8edb	0
 controller/softwareupdate/events.go	24f4dfdc66e0	0
 controller/softwareupdate/found_helper_test.go	e39f482cae0d	0
-controller/softwareupdate/images.go	f8f0c38e57fd	0
+controller/softwareupdate/images.go	b0ec180eb46e	0
 controller/softwareupdate/images_bound_test.go	c1e4d7c3cdd6	0
 controller/softwareupdate/images_checksum_test.go	cbe4cac929f6	0
 controller/softwareupdate/images_destination_test.go	46641f6c7ed5	0
@@ -4312,7 +4312,7 @@ docs/matterjs-comparison.md	cb17b97862b5	0
 docs/reference/custom-clusters.md	bce0114655f8	0
 docs/reference/device-types.md	4ae9a1751978	0
 docs/reference/glossary.md	500a73edd42a	0
-docs/reference/provenance.md	85f2f44a792e	0
+docs/reference/provenance.md	c061b68dc6b0	0
 docs/reference/software-map.md	c44a10010cf6	0
 docs/reference/spec-levels.md	1e1a81e8fba4	0
 docs/requirements.in	823d3abbe65a	0
@@ -6197,9 +6197,9 @@ script/headercheck/kept_notices_test.go	d96ecbc2e7e7	0
 script/headercheck/ledger.go	097f72cac0f9	0
 script/headercheck/ledger_test.go	6a74c1b958e7	0
 script/headercheck/licences.tsv	17e5099abc3e	0
-script/headercheck/lists.go	17de0f5eea9e	0
-script/headercheck/lists.tsv	e407a4376525	0
-script/headercheck/lists_test.go	5a4ec745daa3	0
+script/headercheck/lists.go	53ea082f91ad	0
+script/headercheck/lists.tsv	037ae867b848	0
+script/headercheck/lists_test.go	c71323228bb9	0
 script/headercheck/main.go	8fdff53798bf	0
 script/headercheck/overlap.go	9586efa124ff	0
 script/headercheck/pairs.go	0410775fea01	0
