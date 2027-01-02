@@ -277,17 +277,27 @@ func Caught(fn func() error) (err error) {
 }
 
 // Raise panics with the panic err carries ([Caught]); without one it does nothing.
-func Raise(err error) {
+func Raise(err error) { PanicIn(err).Raise() }
+
+// PanicIn is the panic err carries ([Caught]), nil without one.
+func PanicIn(err error) *Panic {
 	if p, ok := errors.AsType[panicError](err); ok {
-		p.Raise()
+		return p.Panic
+	}
+	return nil
+}
+
+// LogPanic logs the panic err carries as [Panic.Log] does, for a caller whose outcome
+// stands whatever the host's code did; without one it does nothing. A nil logger is
+// [slog.Default].
+func LogPanic(logger *slog.Logger, msg, event string, err error) {
+	if p := PanicIn(err); p != nil {
+		p.Log(orDefault(logger), msg, event)
 	}
 }
 
 // Panicked reports whether err carries a panic.
-func Panicked(err error) bool {
-	_, ok := errors.AsType[panicError](err)
-	return ok
-}
+func Panicked(err error) bool { return PanicIn(err) != nil }
 
 // panicError is a panic on its way through code that answers errors.
 type panicError struct{ *Panic }

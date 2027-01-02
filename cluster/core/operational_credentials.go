@@ -856,9 +856,12 @@ func (o *OperationalCredentials) Keystore() contract.OperationalKeystore {
 // again. connectedhomeip reverts it at the fail-safe's end
 // (FabricTable.cpp:2092 at 043d5633, RevertPendingKeypair); matter.js
 // ends the context's key pair with the context, a new context building a
-// new one (FailsafeContext.ts:61 at 2fc8945be). Called without o.mu.
+// new one (FailsafeContext.ts:61 at 2fc8945be). Called without o.mu. A keystore that
+// panics is logged: what the key's end belongs to goes on.
 func (o *OperationalCredentials) revertPendingKey(ctx context.Context) {
-	o.keystore.RevertPending(context.WithoutCancel(ctx))
+	observe.Contain(o.logger(), "matter.opcreds.panic", "revert_pending_key", func() {
+		o.keystore.RevertPending(context.WithoutCancel(ctx))
+	})
 }
 
 // removeKey removes a fabric's keys from the keystore with its row — the
@@ -866,7 +869,8 @@ func (o *OperationalCredentials) revertPendingKey(ctx context.Context) {
 // them when it deletes a fabric (FabricTable.cpp:988 at 043d5633). A
 // fabric the keystore holds no key for is no error.
 func (o *OperationalCredentials) removeKey(ctx context.Context, fabricIndex datatype.FabricIndex) {
-	if err := o.keystore.Remove(context.WithoutCancel(ctx), fabricIndex); err != nil && !errors.Is(err, contract.ErrKeystoreFabric) {
+	if err := observe.Caught(func() error { return o.keystore.Remove(context.WithoutCancel(ctx), fabricIndex) }); err != nil && !errors.Is(err, contract.ErrKeystoreFabric) {
+		observe.LogPanic(o.logger(), "matter.opcreds.panic", "remove_key", err)
 		o.logger().ErrorContext(ctx, "matter.opcreds.keystore.remove_failed", slog.Int("fabric_index", int(fabricIndex)), slog.Any("err", err))
 	}
 }
@@ -881,11 +885,19 @@ func (o *OperationalCredentials) removeKey(ctx context.Context, fabricIndex data
 // is the worse state. A row the commit named that no NOC command of this
 // fail-safe wrote (an earlier end left it pending) has no key pending
 // here: the default keystore reads that row's key again, now that it is
-// committed.
+// committed. A keystore that panics is one that refuses.
 func (o *OperationalCredentials) commitKey(ctx context.Context, pendingFabric, fabricIndex datatype.FabricIndex) (ok bool) {
 	ctx = context.WithoutCancel(ctx)
-	if fabricIndex == pendingFabric && o.keystore.HasPending(ctx) {
-		if err := o.keystore.Commit(ctx, fabricIndex); err != nil {
+	pending := false
+	err := observe.Caught(func() error {
+		if pending = fabricIndex == pendingFabric && o.keystore.HasPending(ctx); !pending {
+			return nil
+		}
+		return o.keystore.Commit(ctx, fabricIndex)
+	})
+	if pending || err != nil {
+		if err != nil {
+			observe.LogPanic(o.logger(), "matter.opcreds.panic", "commit_key", err)
 			o.logger().ErrorContext(ctx, "matter.opcreds.keystore.commit_failed", slog.Int("fabric_index", int(fabricIndex)), slog.Any("err", err))
 			return false
 		}
@@ -923,18 +935,24 @@ func (o *OperationalCredentials) commitKey(ctx context.Context, pendingFabric, f
 // CommissioningComplete could not truthfully complete. The arm of such a fabric's
 // administrator arms nothing.
 func (o *OperationalCredentials) prepareFreshFailSafe(ctx context.Context) (removedFabrics []datatype.FabricIndex) {
-	o.nocMu.Lock()
-	o.mu.Lock()
-	o.clearPendingState()
-	o.mu.Unlock()
-	o.revertPendingKey(ctx)
-	added, updated, unsettled := o.rollbackPendingLocked(ctx)
-	o.nocMu.Unlock()
+	added, updated, unsettled := o.endContext(ctx)
 	o.reportRolledBack(ctx, added, updated)
 	for i := range added {
 		removedFabrics = append(removedFabrics, added[i].FabricIndex)
 	}
 	return append(removedFabrics, unsettled...)
+}
+
+// endContext drops the fail-safe context and its key and rolls back every pending row
+// (rollbackPendingLocked), under nocMu.
+func (o *OperationalCredentials) endContext(ctx context.Context) (added, updated []store.FabricRecord, unsettled []datatype.FabricIndex) {
+	o.nocMu.Lock()
+	defer o.nocMu.Unlock()
+	o.mu.Lock()
+	o.clearPendingState()
+	o.mu.Unlock()
+	o.revertPendingKey(ctx)
+	return o.rollbackPendingLocked(ctx)
 }
 
 // commitFailSafe is the durable commit of CommissioningComplete
@@ -954,21 +972,23 @@ func (o *OperationalCredentials) prepareFreshFailSafe(ctx context.Context) (remo
 // FailsafeContext.completeCommission, which persists the fabric and
 // closes the context (FailsafeContext.ts:145-147, :159 at 2fc8945be).
 func (o *OperationalCredentials) commitFailSafe(ctx context.Context, complete func(commit func(ctx context.Context) error)) {
-	var (
-		added, updated []store.FabricRecord
-		keyless        datatype.FabricIndex
-	)
-	o.nocMu.Lock()
-	complete(func(ctx context.Context) error {
-		var err error
-		added, updated, keyless, err = o.commitLocked(ctx)
-		return err
-	})
-	o.nocMu.Unlock()
+	added, updated, keyless := o.completeLocked(complete)
 	o.reportRolledBack(ctx, added, updated)
 	if keyless != 0 {
 		o.deleteKeylessFabric(ctx, keyless)
 	}
+}
+
+// completeLocked runs complete under nocMu, for commitFailSafe, which reports what its
+// commit rolled back.
+func (o *OperationalCredentials) completeLocked(complete func(commit func(ctx context.Context) error)) (added, updated []store.FabricRecord, keyless datatype.FabricIndex) {
+	o.nocMu.Lock()
+	defer o.nocMu.Unlock()
+	complete(func(ctx context.Context) (err error) {
+		added, updated, keyless, err = o.commitLocked(ctx)
+		return err
+	})
+	return added, updated, keyless
 }
 
 // deleteKeylessFabric deletes a fabric whose key the keystore did not
@@ -1062,13 +1082,7 @@ func (o *OperationalCredentials) commitLocked(ctx context.Context) (added, updat
 // control. It is idempotent and acquires its own lock. tell tells the listeners of
 // the fabric lists: the control calls it once the PASE sessions are closed too.
 func (o *OperationalCredentials) onFailSafeExpiry(ctx context.Context, _ datatype.FabricIndex) (tell func()) {
-	o.nocMu.Lock()
-	o.mu.Lock()
-	o.clearPendingState()
-	o.mu.Unlock()
-	o.revertPendingKey(ctx)
-	added, updated, _ := o.rollbackPendingLocked(ctx)
-	o.nocMu.Unlock()
+	added, updated, _ := o.endContext(ctx)
 	return o.handOnRolledBack(ctx, added, updated)
 }
 
@@ -1176,9 +1190,14 @@ func (o *OperationalCredentials) ackOwedFabricEventIDs(ctx context.Context, fabr
 // row pending and is tried again while the node runs (oweRollback). nocMu is held.
 func (o *OperationalCredentials) rollbackPendingLocked(ctx context.Context) (added, updated []store.FabricRecord, unsettled []datatype.FabricIndex) {
 	ctx = context.WithoutCancel(ctx)
-	fabrics, err := o.store.ListFabrics(ctx)
+	var fabrics []store.FabricRecord
+	err := observe.Caught(func() (err error) {
+		fabrics, err = o.store.ListFabrics(ctx)
+		return err
+	})
 	if err != nil {
 		o.logger().ErrorContext(ctx, "matter.opcreds.pending_fabric.list_failed", slog.Any("err", err))
+		observe.LogPanic(o.logger(), "matter.opcreds.panic", "list_pending", err)
 		o.oweRollback()
 		return nil, nil, nil
 	}
@@ -1190,10 +1209,15 @@ func (o *OperationalCredentials) rollbackPendingLocked(ctx context.Context) (add
 		if f.Pending == store.FabricCommitted || f.FabricIndex == own {
 			continue
 		}
-		was, err := o.store.RollbackFabric(ctx, f.FabricIndex)
+		var was store.FabricPending
+		err := observe.Caught(func() (err error) {
+			was, err = o.store.RollbackFabric(ctx, f.FabricIndex)
+			return err
+		})
 		if err != nil {
 			if !errors.Is(err, store.ErrFabricNotFound) {
 				o.logger().ErrorContext(ctx, "matter.opcreds.pending_fabric.rollback_failed", slog.Int("fabric_index", int(f.FabricIndex)), slog.Any("err", err))
+				observe.LogPanic(o.logger(), "matter.opcreds.panic", "rollback", err)
 				unsettled = append(unsettled, f.FabricIndex)
 			}
 			continue
@@ -1886,13 +1910,31 @@ func (o *OperationalCredentials) handleCSRRequest(ctx context.Context, fields an
 	// (OperationalCredentialsServer.ts:133-141 at 2fc8945be: the fail-safe
 	// context, then getCertification).
 	attestationErr := o.resolveAttestation(ctx)
+	nocsrElements, dacKey, err := o.recordCSR(ctx, req, attestationErr)
+	if err != nil {
+		return nil, err
+	}
+	sig, err := signAttestationPayload(dacKey, nocsrElements, challenge)
+	if err != nil {
+		return nil, fmt.Errorf("core: CSRRequest: sign: %w", err)
+	}
+	return opcredsdef.CsrResponse{
+		NocsrElements:        nocsrElements,
+		AttestationSignature: sig,
+	}, nil
+}
+
+// recordCSR is CSRRequest's part under nocMu: its checks, the key pair, and the record
+// of what the NOC command that follows is held to. It returns the elements to sign and
+// the key that signs them.
+func (o *OperationalCredentials) recordCSR(ctx context.Context, req csrRequest, attestationErr error) (nocsrElements []byte, dacKey crypto.Signer, err error) {
 	o.nocMu.Lock()
+	defer o.nocMu.Unlock()
 	o.mu.RLock()
 	nocInvoked := o.pendingFabric != 0
 	o.mu.RUnlock()
 	if o.failSafeRequired(ctx) {
-		o.nocMu.Unlock()
-		return nil, errOpcredsFailsafeRequired
+		return nil, nil, errOpcredsFailsafeRequired
 	}
 	// A CSRRequest after AddNOC or UpdateNOC has already run in this FailSafe
 	// window is illegal — the fabric slot is already claimed and a fresh CSR
@@ -1900,12 +1942,10 @@ func (o *OperationalCredentials) handleCSRRequest(ctx context.Context, fields an
 	// OperationalCredentialsServer.ts:132-138 (`if (failsafeContext.fabricIndex
 	// !== undefined) throw ConstraintError`). Matter §11.18.6.5.
 	if nocInvoked {
-		o.nocMu.Unlock()
-		return nil, spec.Errorf(contract.StatusConstraintError, "core: CSRRequest illegal after AddNOC/UpdateNOC in same FailSafe context")
+		return nil, nil, spec.Errorf(contract.StatusConstraintError, "core: CSRRequest illegal after AddNOC/UpdateNOC in same FailSafe context")
 	}
 	if attestationErr != nil {
-		o.nocMu.Unlock()
-		return nil, attestationErr
+		return nil, nil, attestationErr
 	}
 	// The operational key pair belongs to the fail-safe context: the first
 	// CSRRequest draws it in the keystore (New), every later one answers
@@ -1921,10 +1961,9 @@ func (o *OperationalCredentials) handleCSRRequest(ctx context.Context, fields an
 	// one here too.
 	csr, err := o.failSafeCSR(ctx, req.IsForUpdateNOC)
 	if err != nil {
-		o.nocMu.Unlock()
-		return nil, err
+		return nil, nil, err
 	}
-	nocsrElements := encodeNOCSRElements(csr, req.CSRNonce)
+	nocsrElements = encodeNOCSRElements(csr, req.CSRNonce)
 
 	// Store the session ID of this CSRRequest so handleAddNOC can enforce
 	// that AddNOC is issued from the same session per Matter §11.18.6.8
@@ -1940,18 +1979,9 @@ func (o *OperationalCredentials) handleCSRRequest(ctx context.Context, fields an
 	// handler can verify that the CSR was produced for the matching command.
 	// Without this both commands happily consume any pending CSR.
 	o.pendingCSRForUpdate = req.IsForUpdateNOC
-	dacKey := o.devAttestKey
+	dacKey = o.devAttestKey
 	o.mu.Unlock()
-	o.nocMu.Unlock()
-
-	sig, err := signAttestationPayload(dacKey, nocsrElements, challenge)
-	if err != nil {
-		return nil, fmt.Errorf("core: CSRRequest: sign: %w", err)
-	}
-	return opcredsdef.CsrResponse{
-		NocsrElements:        nocsrElements,
-		AttestationSignature: sig,
-	}, nil
+	return nocsrElements, dacKey, nil
 }
 
 // failSafeCSR returns the CSR over the fail-safe context's pending
@@ -2386,6 +2416,12 @@ func (o *OperationalCredentials) stageAddNOC(ctx context.Context, req addNOCRequ
 	if err != nil {
 		return addNOCStaged{}, o.failNOC(ctx, opcredsdef.NodeOperationalCertStatusFabricConflict, "the fabric could not be stored", err)
 	}
+	staged := false
+	defer func() {
+		if !staged { // refused, or the store or the keystore panicked
+			o.rollbackFailedNOC(ctx, idx, store.FabricPendingAdd)
+		}
+	}()
 
 	identity := store.IdentityRecord{
 		FabricIndex: idx,
@@ -2395,7 +2431,6 @@ func (o *OperationalCredentials) stageAddNOC(ctx context.Context, req addNOCRequ
 		IPK:         append([]byte(nil), req.IPKValue...),
 	}
 	if err := o.store.UpsertIdentity(ctx, identity); err != nil {
-		o.rollbackFailedNOC(ctx, idx, store.FabricPendingAdd)
 		return addNOCStaged{}, o.failNOC(ctx, opcredsdef.NodeOperationalCertStatusInvalidNoc, "the fabric's identity could not be stored", err)
 	}
 
@@ -2429,7 +2464,6 @@ func (o *OperationalCredentials) stageAddNOC(ctx context.Context, req addNOCRequ
 		//
 		// The pending row goes with everything it owns, and the answer is
 		// the NOCResponse the store failures around this step give.
-		o.rollbackFailedNOC(ctx, idx, store.FabricPendingAdd)
 		return addNOCStaged{}, o.failNOC(ctx, opcredsdef.NodeOperationalCertStatusInvalidNoc, "the fabric's IPK could not be stored", err)
 	}
 
@@ -2447,7 +2481,6 @@ func (o *OperationalCredentials) stageAddNOC(ctx context.Context, req addNOCRequ
 		Position:    0,
 	}}
 	if err := o.store.ReplaceACL(ctx, idx, defaultACL); err != nil {
-		o.rollbackFailedNOC(ctx, idx, store.FabricPendingAdd)
 		return addNOCStaged{}, o.failNOC(ctx, opcredsdef.NodeOperationalCertStatusInvalidNoc, "the administrator's ACL entry could not be stored", err)
 	}
 
@@ -2458,9 +2491,9 @@ func (o *OperationalCredentials) stageAddNOC(ctx context.Context, req addNOCRequ
 	// It is the last step that can fail, so a failure before it leaves the
 	// key pending and unbound for a retry in this fail-safe.
 	if refused := o.activateKey(ctx, idx, noc.PublicKey); refused != nil {
-		o.rollbackFailedNOC(ctx, idx, store.FabricPendingAdd)
 		return addNOCStaged{}, refused
 	}
+	staged = true
 	return addNOCStaged{idx: idx, rec: rec, adminEntry: defaultACL[0]}, nil
 }
 
@@ -2774,10 +2807,16 @@ func (o *OperationalCredentials) handleUpdateNOC(ctx context.Context, fields any
 	// (OperationalKeystore.h:87-88): after the write, so a keystore that
 	// refuses it leaves nothing — the write is rolled back unannounced —
 	// and a write that fails leaves the key pending for a retry.
+	activated := false
+	defer func() {
+		if !activated { // refused, or the keystore panicked
+			o.rollbackFailedNOC(ctx, idx, store.FabricPendingUpdate)
+		}
+	}()
 	if refused := o.activateKey(ctx, idx, noc.PublicKey); refused != nil {
-		o.rollbackFailedNOC(ctx, idx, store.FabricPendingUpdate)
 		return *refused, nil
 	}
+	activated = true
 	// Track a NodeID change on the operational mDNS instance. The old
 	// <compressedID>-<oldNodeID> record must be withdrawn explicitly — a
 	// republish alone leaves it answering until TTL. Mirrors matter.js
@@ -2971,7 +3010,7 @@ func (o *OperationalCredentials) RemoveFabric(ctx context.Context, fabricIndex d
 		// delete). An index the store does not hold leaves nothing.
 		o.fabricLeaving.emit(ctx, o.logger(), "fabric_leaving", fabricIndex)
 	}
-	if err := o.removeFabricRow(ctx, fabricIndex); err != nil {
+	if err := observe.Caught(func() error { return o.removeFabricRow(ctx, fabricIndex) }); err != nil {
 		if gerr == nil {
 			// The leaving hook ran: the Leave event is out and the fabric's
 			// subscriptions are flushed, yet the fabric, its sessions and its
@@ -3261,6 +3300,11 @@ func EncodeECDHFromPrivate(priv *ecdsa.PrivateKey) (*ecdh.PrivateKey, error) {
 // (kind [store.FabricPendingUpdate]) is rolled back the same way: the
 // update was not announced either, so its owed update is acknowledged.
 func (o *OperationalCredentials) rollbackFailedNOC(ctx context.Context, fabricIndex datatype.FabricIndex, kind store.FabricPending) {
+	observe.Contain(o.logger(), "matter.opcreds.panic", "rollback_noc", func() { o.rollbackNOC(ctx, fabricIndex, kind) })
+}
+
+// rollbackNOC is rollbackFailedNOC without its net.
+func (o *OperationalCredentials) rollbackNOC(ctx context.Context, fabricIndex datatype.FabricIndex, kind store.FabricPending) {
 	before, listErr := o.store.OwedFabricEvents(context.WithoutCancel(ctx))
 	was, err := o.store.RollbackFabric(context.WithoutCancel(ctx), fabricIndex)
 	if err != nil && !errors.Is(err, store.ErrFabricNotFound) {

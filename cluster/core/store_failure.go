@@ -3,7 +3,11 @@
 
 package core
 
-import "errors"
+import (
+	"errors"
+
+	"thingfabric.dev/go-fabric/internal/observe"
+)
 
 // storeFailure shields a store's error that a security-path server reports
 // under a status of its own — FAILURE on the AccessControl and
@@ -18,6 +22,9 @@ import "errors"
 func storeFailure(err error) error {
 	if err == nil {
 		return nil
+	}
+	if observe.Panicked(err) {
+		return err // it names no status, and the dispatcher looks for the panic
 	}
 	return &shieldedStoreError{err: err}
 }

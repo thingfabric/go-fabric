@@ -375,11 +375,21 @@ func (g *GroupKeyManagement) SettleChanges(ctx context.Context) { g.changes.Sett
 // the drop at an index whose rows the store holds — moves and reports
 // nothing.
 func (g *GroupKeyManagement) MatterDropFabric(ctx context.Context, fabricIndex datatype.FabricIndex) error {
+	moved := g.dropFabric(ctx, fabricIndex)
+	if len(moved) > 0 {
+		g.changes.NotifyUnstated(ctx, contract.OriginUnknown, moved...)
+	}
+	return nil
+}
+
+// dropFabric is [GroupKeyManagement.MatterDropFabric]'s change under writeMu: the
+// attributes that shrank.
+func (g *GroupKeyManagement) dropFabric(ctx context.Context, fabricIndex datatype.FabricIndex) (moved []datatype.AttributeID) {
 	g.writeMu.Lock()
+	defer g.writeMu.Unlock()
 	g.mu.RLock()
 	mapHad, tableHad := g.mapHeld.has(fabricIndex), g.tableHeld.has(fabricIndex)
 	g.mu.RUnlock()
-	var moved []datatype.AttributeID
 	if mapHad {
 		// A list that fails keeps the mark, so a later drop asks again.
 		if rows, err := g.store.ListGroupKeyMappings(ctx, fabricIndex); err == nil && len(rows) == 0 {
@@ -389,20 +399,16 @@ func (g *GroupKeyManagement) MatterDropFabric(ctx context.Context, fabricIndex d
 	}
 	if tableHad {
 		g.tableMarkMu.Lock()
+		defer g.tableMarkMu.Unlock()
 		if n, ok := g.tableRows(ctx, fabricIndex); ok && n == 0 {
 			g.setTableHeld(fabricIndex, false)
 			moved = append(moved, groupKeyMgmtAttrGroupTable)
 		}
-		g.tableMarkMu.Unlock()
 	}
 	if len(moved) > 0 {
 		g.dataVersion.Bump()
 	}
-	g.writeMu.Unlock()
-	if len(moved) > 0 {
-		g.changes.NotifyUnstated(ctx, contract.OriginUnknown, moved...)
-	}
-	return nil
+	return moved
 }
 
 // MatterHeldFabrics implements [contract.FabricScopedState]: the fabrics

@@ -22,6 +22,7 @@ import (
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/im/subscription"
 	"thingfabric.dev/go-fabric/internal/hostcall"
+	"thingfabric.dev/go-fabric/internal/observe"
 	"thingfabric.dev/go-fabric/secure/channel"
 	"thingfabric.dev/go-fabric/secure/operational"
 	"thingfabric.dev/go-fabric/tlv"
@@ -820,10 +821,30 @@ func (b *Bridge) handleIMOpcode(ctx context.Context, rx inbound, payload []byte)
 	// tracer this is a nil check.
 	if b.obs.tracer.Load() != nil {
 		if name, ok := imServerSpanName(rx.proto.Opcode); ok {
-			return b.serveIMTraced(ctx, name, rx, payload, dispatcher)
+			return b.serveIMContained(ctx, rx, payload, func() error { return b.serveIMTraced(ctx, name, rx, payload, dispatcher) })
 		}
 	}
-	return b.serveIMRequest(ctx, rx, payload, dispatcher)
+	return b.serveIMContained(ctx, rx, payload, func() error { return b.serveIMRequest(ctx, rx, payload, dispatcher) })
+}
+
+// serveIMContained is serve, with a panic outside the dispatcher's own recovery — a
+// host's cluster server describing itself to the access check, its access control —
+// ended here: logged, counted, and the message answered FAILURE as a whole, or
+// acknowledged when it suppresses its response. Dropping it would leave the peer to
+// its timeout.
+func (b *Bridge) serveIMContained(ctx context.Context, rx inbound, payload []byte, serve func() error) error {
+	err := observe.Caught(serve)
+	p := observe.PanicIn(err)
+	if p == nil {
+		return err
+	}
+	p.Log(b.logger, "matter.bridge.panic", "im_request")
+	b.panicRecovered()
+	suppress := rx.proto.Opcode != im.OpcodeReadRequest && rx.proto.Opcode != im.OpcodeSubscribeRequest && im.SuppressResponseOf(payload)
+	if rerr := b.replyStatusUnlessSuppressed(ctx, suppress, rx, "panic", contract.StatusFailure); rerr != nil {
+		return rerr
+	}
+	return err
 }
 
 // serveIMRequest decodes an IM request that passed handleIMOpcode's gates

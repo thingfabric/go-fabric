@@ -323,8 +323,14 @@ func (t *TimeSynchronization) load(ctx context.Context, key string, into any) bo
 	if t.cfg.Store == nil {
 		return false
 	}
-	raw, ok, err := t.cfg.Store.GetSetting(ctx, store.Setting(key))
+	var raw string
+	var ok bool
+	err := observe.Caught(func() (err error) {
+		raw, ok, err = t.cfg.Store.GetSetting(ctx, store.Setting(key))
+		return err
+	})
 	if err != nil {
+		observe.LogPanic(t.logger(), "matter.timesync.panic", "load", err)
 		t.logger().WarnContext(ctx, "matter.timesync.load_failed", slog.String("key", key), slog.String("reason", err.Error()))
 		return false
 	}
@@ -338,7 +344,8 @@ func (t *TimeSynchronization) load(ctx context.Context, key string, into any) bo
 	return true
 }
 
-// save stores one value; nil v clears it (stored as JSON null).
+// save stores one value; nil v clears it (stored as JSON null). A store that panics is
+// one that refused it, and the error carries the panic (observe.Caught).
 func (t *TimeSynchronization) save(ctx context.Context, key string, v any) error {
 	if t.cfg.Store == nil {
 		return nil
@@ -347,7 +354,7 @@ func (t *TimeSynchronization) save(ctx context.Context, key string, v any) error
 	if err != nil {
 		return err
 	}
-	return t.cfg.Store.SetSetting(ctx, store.Setting(key), string(raw))
+	return observe.Caught(func() error { return t.cfg.Store.SetSetting(ctx, store.Setting(key), string(raw)) })
 }
 
 // emit emits one of the cluster's events on the root endpoint, as chip's
@@ -455,6 +462,7 @@ func (t *TimeSynchronization) clearDSTOffsetLocked(ctx context.Context, p *pendi
 	t.state.dstOffset = nil
 	if err := t.save(ctx, timeSyncKeyDSTOffset, []timesyncdef.DSTOffsetStruct{}); err != nil {
 		t.logger().WarnContext(ctx, "matter.timesync.store_failed", slog.String("what", "DSTOffset"), slog.String("reason", err.Error()))
+		observe.LogPanic(t.logger(), "matter.timesync.panic", "save", err)
 		return err
 	}
 	t.movedLocked(p, timesyncdef.AttrDstOffset, was)
@@ -1073,6 +1081,7 @@ func (t *TimeSynchronization) handleSetTimeZone(ctx context.Context, fields any)
 		t.state.dstOffset = known.offsets
 		if err := t.save(ctx, timeSyncKeyDSTOffset, t.state.dstOffset); err != nil {
 			t.logger().WarnContext(ctx, "matter.timesync.store_failed", slog.String("what", "DSTOffset"), slog.String("reason", err.Error()))
+			observe.LogPanic(t.logger(), "matter.timesync.panic", "save", err)
 		}
 		t.movedLocked(&p, timesyncdef.AttrDstOffset, was)
 		resp.DstOffsetRequired = false

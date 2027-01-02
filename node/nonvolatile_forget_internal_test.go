@@ -12,6 +12,7 @@ import (
 	"strings"
 	"sync/atomic"
 	"testing"
+	"time"
 
 	"thingfabric.dev/go-fabric/cluster/onoff"
 	onoffdef "thingfabric.dev/go-fabric/cluster/spec/onoff"
@@ -21,6 +22,7 @@ import (
 	"thingfabric.dev/go-fabric/endpoint"
 	epmem "thingfabric.dev/go-fabric/endpoint/memstore"
 	"thingfabric.dev/go-fabric/im"
+	obs "thingfabric.dev/go-fabric/internal/observe"
 	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/store"
 	"thingfabric.dev/go-fabric/store/memstore"
@@ -285,5 +287,72 @@ func TestAnUnknownKindIsNamed(t *testing.T) {
 	v.logUnknownKinds(t.Context(), nvSlotOf(ep, 6), srv)
 	if got := log.String(); !strings.Contains(got, "kind=mood") || strings.Contains(got, "kind=session") {
 		t.Errorf("logged %q", got)
+	}
+}
+
+// panickingSettingStore is a store port whose writes of a nonvolatile attribute panic
+// while broken is set.
+type panickingSettingStore struct {
+	*memstore.Store
+	broken atomic.Bool
+}
+
+func (s *panickingSettingStore) SetSetting(ctx context.Context, key store.SettingKey, value string) error {
+	if s.broken.Load() && strings.HasPrefix(key.Name(), "nonvolatile.") {
+		panic("the store is broken")
+	}
+	return s.Store.SetSetting(ctx, key, value)
+}
+
+// TestAWriteTheStorePanickedOverBlocksNoLaterOne: the write of a kept attribute fails
+// with the store's panic, and the next write of it goes through.
+func TestAWriteTheStorePanickedOverBlocksNoLaterOne(t *testing.T) {
+	t.Parallel()
+	ctx := t.Context()
+	st := &panickingSettingStore{Store: memstore.New()}
+	cfg := mdnsTestConfig(t)
+	cfg.Store = StorePorts{Credentials: st, Endpoints: epmem.New()}
+	n := newMDNSTestNode(t, cfg)
+	if err := n.Start(ctx); err != nil {
+		t.Fatal(err)
+	}
+	key := endpoint.StringKey("light")
+	light, err := device.NewOnOffLight(ctx, device.Options{Surface: surface.Policies{Version: surface.Matter16}, StableKey: key, Name: "light"}, onoffdef.Declare{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := n.Aggregator().Add(ctx, light); err != nil {
+		t.Fatal(err)
+	}
+	number, _ := light.EndpointNumber()
+	top := n.Bridge().Topology()
+	ep := top.FindByID(number)
+	var srv contract.ClusterServer
+	for _, s := range endpoint.ClusterServers(ep) {
+		if s.MatterDescribe().ID == onoffdef.ClusterID {
+			srv = s
+		}
+	}
+	write := func(v onoffdef.StartUpOnOffEnum) error {
+		done, err := top.Persister.PersistWrite(ctx, ep, srv, onoffdef.AttrStartUpOnOff, im.AttributeValue{Value: uint64(v)})
+		if done != nil {
+			done(false)
+		}
+		return err
+	}
+	st.broken.Store(true)
+	if err := write(onoffdef.StartUpOnOffOn); !obs.Panicked(err) {
+		t.Fatalf("the write answered %v, want the store's panic", err)
+	}
+	st.broken.Store(false)
+	done := make(chan error, 1)
+	go func() { done <- write(onoffdef.StartUpOnOffToggle) }()
+	select {
+	case err := <-done:
+		if err != nil {
+			t.Errorf("the next write: %v", err)
+		}
+	case <-time.After(10 * time.Second):
+		t.Fatal("the next write waits for the one whose store panicked")
 	}
 }

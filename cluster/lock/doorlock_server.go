@@ -1113,7 +1113,11 @@ func (s *DoorLockServer) actuate(ctx context.Context, actuation Actuation, pinCo
 	}
 
 	s.mu.Lock()
-	req, err := s.authorizeLocked(ctx, opType, pinCode)
+	var req requester
+	err := observe.Caught(func() (err error) { // the Cipher may be the host's
+		req, err = s.authorizeLocked(ctx, opType, pinCode)
+		return err
+	})
 	events := s.takeQueueLocked()
 	s.mu.Unlock()
 	s.tellLockout(ctx)
@@ -1651,10 +1655,10 @@ func (s *DoorLockServer) commit(ctx context.Context, fn func() error) error {
 	pending := s.dirty
 	s.dirty = false
 	before := cloneAuth(s.data)
-	err := fn()
+	err := observe.Caught(fn)
 	own := s.dirty
 	s.dirty = false
-	if err != nil && own {
+	if err != nil && own || observe.Panicked(err) {
 		s.data = before
 		own = false
 	}
@@ -1677,10 +1681,7 @@ func (s *DoorLockServer) commit(ctx context.Context, fn func() error) error {
 			if !own {
 				// Only the pending records were not saved: fn's outcome
 				// stands, as commitMoved's does.
-				s.logger().WarnContext(ctx, "matter.doorlock.records_not_saved", slog.String("reason", perr.Error()))
-				if observe.Panicked(perr) {
-					return perr
-				}
+				s.logNotSaved(ctx, perr)
 				return err
 			}
 			return spec.Errorf(contract.StatusFailure, "lock: save records: %w", perr)
@@ -1709,15 +1710,26 @@ func (s *DoorLockServer) logger() *slog.Logger {
 	return slog.Default()
 }
 
+// logNotSaved logs err, for which the records stay to be saved. A panic has its stack
+// logged here: the command's outcome stands, so it goes no further.
+func (s *DoorLockServer) logNotSaved(ctx context.Context, err error) {
+	s.logger().WarnContext(ctx, "matter.doorlock.records_not_saved", slog.String("reason", err.Error()))
+	observe.LogPanic(s.logger(), "matter.doorlock.panic", "save", err)
+}
+
 // commitMoved runs fn under mu after the hardware moved and saves the
-// records it changed. A failed save keeps them — the physical outcome
-// stands — and dirty, so the next commit saves them; it is logged and
-// answers [errRecordsNotSaved]. The events fn queued leave either way. The
-// caller holds op.
+// records it changed, with those an earlier commit could not save. A failed
+// save keeps them — the physical outcome stands — and dirty, so the next
+// commit saves them. It answers [errRecordsNotSaved] when fn changed records,
+// and is logged alone when only the earlier ones were to be saved. The
+// events fn queued leave either way. The caller holds op.
 func (s *DoorLockServer) commitMoved(ctx context.Context, fn func()) error {
 	s.mu.Lock()
+	pending := s.dirty
+	s.dirty = false
 	fn()
-	dirty := s.dirty
+	own := s.dirty
+	dirty := own || pending
 	s.dirty = false
 	var snapshot store.DoorLockAuth
 	if dirty {
@@ -1728,8 +1740,12 @@ func (s *DoorLockServer) commitMoved(ctx context.Context, fn func()) error {
 	var err error
 	if dirty && s.auth != nil {
 		if perr := s.save(ctx, snapshot); perr != nil {
-			s.logger().WarnContext(ctx, "matter.doorlock.records_not_saved", slog.String("reason", perr.Error()))
-			err = spec.Errorf(contract.StatusFailure, "%w: %w", errRecordsNotSaved, perr)
+			if own {
+				s.logger().WarnContext(ctx, "matter.doorlock.records_not_saved", slog.String("reason", perr.Error()))
+				err = spec.Errorf(contract.StatusFailure, "%w: %w", errRecordsNotSaved, perr)
+			} else {
+				s.logNotSaved(ctx, perr)
+			}
 			// The records stay dirty, so the next commit saves them: a
 			// restart before it would bring back what the store refused.
 			s.mu.Lock()

@@ -132,8 +132,9 @@ work to the host's own goroutine and answers.
 **Host code that panics** costs the one thing it was called for, never the
 process. There is one rule:
 
-- A cluster server whose host port panics puts its own state back and lets the
-  panic go on. It asks the host to take back what may have begun: Messages calls
+- A cluster server whose host port or store panics puts its own state back and frees
+  what it held, as after an error, and hands the panic on: raised again, or as an error
+  that carries it. It asks the host to take back what may have begun: Messages calls
   `CancelMessage` for a message whose presentation panicked, DeviceEnergyManagement
   cancels the adjustment or the pause with the cause Fault, LevelControl and OnOff
   ask their `Sink` for Off.
@@ -144,14 +145,22 @@ process. There is one rule:
   the host's own needs no `recover`.
 - A goroutine the module started contains a panic at its root, and one that
   serves several hosts or participants contains each of them, so the next one runs.
-- The listeners' own recovery is the last net: a message that panics outside a
-  cluster server is dropped there.
+- A call whose outcome does not change the answer is logged, with the stack, and ends
+  there: a clean-up, an undo, the save of what an earlier command could not save.
+- A panic in a session's Read, Write, Invoke or Subscribe outside such a call, in the
+  access check or in a server's `MatterDescribe`, fails the whole message: it is
+  answered `FAILURE`, or only acknowledged when it suppresses its response (`matter.bridge.panic`). One in
+  the hook that takes a CASE session fails the handshake as an error of the hook does.
+- A group command is never answered, panic or not.
+- The listeners' own recovery is the last net: any other message that panics is dropped
+  there.
 
 What a panic leaves open stays open. A port that panicked may have done its work
 first. DoorLock treats a failed save, a panic or an error, as one that may have been
 written: it goes on with the records from before the command and saves them again
-with the next command that commits. Until such a save succeeds, a restart may find
-what was refused, such as a new PIN.
+with the next command that commits. A command that changes no record itself keeps its
+own outcome while that save goes on failing: the door locks and answers `SUCCESS`.
+Until such a save succeeds, a restart may find what was refused, such as a new PIN.
 
 **Cluster servers** (`MatterRead`, `MatterWrite`, `MatterInvoke`). No
 dispatcher lock is held while a server is called. A call runs on its

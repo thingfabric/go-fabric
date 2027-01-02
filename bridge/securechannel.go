@@ -12,6 +12,7 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/diagevent"
+	"thingfabric.dev/go-fabric/internal/observe"
 	"thingfabric.dev/go-fabric/internal/pairsignal"
 	"thingfabric.dev/go-fabric/secure/sessionparams"
 	"thingfabric.dev/go-fabric/secure/sigma"
@@ -614,7 +615,7 @@ func (b *Bridge) dispatchSigma3(rx inbound, payload []byte) error {
 	str := b.caseTraceOf(key)
 	str.event(contract.SpanEventSigma3)
 	str.beginStep()
-	res, err := caseStepperOf(ch).step(caseAwaitSigma3, payload)
+	res, err := b.caseStep(ch, caseAwaitSigma3, payload)
 	// A Sigma3 that fails drops nothing: an unacknowledged Sigma2
 	// goes on being retransmitted.
 	if res.outcome == stepEstablished {
@@ -1023,6 +1024,20 @@ func (b *Bridge) answerCase(m handshakeRequest, stage caseStage, res stepResult,
 	return err
 }
 
+// caseStep hands payload to ch. A panic of the host's handler, or of the hook that
+// installs the session, is logged and counted here and fails the step as an error does.
+func (b *Bridge) caseStep(ch CaseHandler, stage caseStage, payload []byte) (res stepResult, err error) {
+	err = observe.Caught(func() (err error) {
+		res, err = caseStepperOf(ch).step(stage, payload)
+		return err
+	})
+	if p := observe.PanicIn(err); p != nil {
+		p.Log(b.logger, "matter.bridge.panic", "case_step")
+		b.panicRecovered()
+	}
+	return res, err
+}
+
 // caseFailed ends the handshake the message m failed with err, if it did.
 func (b *Bridge) caseFailed(m handshakeRequest, stage caseStage, res stepResult, err error) {
 	// Most "case_err"s on a healthy pair are MRP retransmissions of
@@ -1226,7 +1241,7 @@ func (b *Bridge) handleSigma1(rx inbound, payload []byte, mark sigma1Mark, overR
 	stored := tr != nil && !overRecord && b.sc.setCaseTrace(key, mark, tr)
 	ch := b.resolveCaseHandler(key)
 	tr.beginStep()
-	res, err := caseStepperOf(ch).step(caseAwaitSigma1, payload)
+	res, err := b.caseStep(ch, caseAwaitSigma1, payload)
 	if res.fabric != 0 {
 		b.pairSignal(pairsignal.Event{Kind: pairsignal.Sigma1Resolved, FabricIndex: uint8(res.fabric), Peer: srcString(src)})
 	}

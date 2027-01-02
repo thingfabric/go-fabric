@@ -1569,6 +1569,7 @@ func (d *TopologyDispatcher) writeStored(ctx context.Context, ep *Endpoint, srv 
 	}
 	done, err := p.PersistWrite(ctx, ep, srv, path.Attribute, value)
 	if err != nil {
+		observe.Raise(err)
 		return refusedWrite(ctx, path, contract.StatusFailure, pairsignal.OriginServer)
 	}
 	return persistedWrite(ctx, tr, srv, path, value, done)
@@ -1631,6 +1632,7 @@ func invokeHeld(ctx context.Context, defs *spec.Definitions, tr tracing.Port, sr
 		defer pairsignal.BeginHandler(ctx, uint16(at.Endpoint), uint32(at.Cluster), uint32(cmdID))()
 		return matterInvokeTraced(ctx, tr, srv, at.Endpoint, at.Cluster, cmdID, fields)
 	}()
+	observe.Raise(err) // as in writeOne
 	if err != nil {
 		markHandlerError(ctx, at.Endpoint, at.Cluster, uint32(cmdID), err)
 		return resp, err
@@ -1737,6 +1739,7 @@ func writeOne(ctx context.Context, tr tracing.Port, srv contract.ClusterServer, 
 		defer pairsignal.BeginHandler(ctx, uint16(path.Endpoint), uint32(path.Cluster), uint32(path.Attribute))()
 		return matterWriteTraced(ctx, tr, srv, path.Endpoint, path.Cluster, path.Attribute, v)
 	}()
+	observe.Raise(err) // a server that undid its state for a panic may answer it as an error
 	if err != nil {
 		markHandlerError(ctx, path.Endpoint, path.Cluster, uint32(path.Attribute), err)
 		status, cs, hasCS := classifyError(err)

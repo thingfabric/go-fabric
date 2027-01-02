@@ -6,6 +6,7 @@ package lock_test
 import (
 	"context"
 	"errors"
+	"slices"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -15,6 +16,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/lock"
 	lockdef "thingfabric.dev/go-fabric/cluster/spec/doorlock"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/internal/observe"
 	"thingfabric.dev/go-fabric/store"
 )
 
@@ -172,6 +174,117 @@ func TestARefusedCredentialLeavesTheStoreWithTheNextSave(t *testing.T) {
 			f.must(lockdef.CmdLockDoor, lockdef.LockDoorRequest{})
 			if after := held(); before == 0 || after != before-1 {
 				t.Errorf("the store holds %d credentials, after the next save %d; want the refused one gone", before, after)
+			}
+		})
+	}
+}
+
+// TestPendingRecordsDoNotFailTheNextCommands: after a credential the failing store
+// refused, the door locks and unlocks with SUCCESS though the earlier records are still
+// not saved. The first save the store takes writes them, without the refused credential.
+func TestPendingRecordsDoNotFailTheNextCommands(t *testing.T) {
+	for name, panics := range map[string]bool{"refused": false, "a panic of the store": true} {
+		t.Run(name, func(t *testing.T) {
+			auth := &failingAuth{memoryAuth: newMemoryAuth(), panics: panics}
+			f := setUpScheduledLock(t, func(c *lock.Config) { c.Auth, c.AuthKey = auth, "lock" }, scheduledUser(lockdef.UserTypeUnrestrictedUser, nil))
+			auth.setFail(true)
+			if se := f.refused(lockdef.CmdSetCredential, addPin(2, "9876", user1)); se.Status != contract.StatusFailure {
+				t.Fatalf("the credential answered %v, want FAILURE", se)
+			}
+			for range 2 {
+				if err := f.unlock("1234"); err != nil || f.lockStateNow() != stateUnlocked {
+					t.Fatalf("UnlockDoor: %v, lockState %v; want SUCCESS and Unlocked", err, f.lockStateNow())
+				}
+				if _, err := f.invoke(lockdef.CmdLockDoor, lockdef.LockDoorRequest{}); err != nil || f.lockStateNow() != stateLocked {
+					t.Fatalf("LockDoor: %v, lockState %v; want SUCCESS and Locked", err, f.lockStateNow())
+				}
+			}
+			if f.unlock("9876") == nil {
+				t.Error("the refused credential opens the door")
+			}
+			auth.setFail(false)
+			f.must(lockdef.CmdLockDoor, lockdef.LockDoorRequest{})
+			saved, ok, _ := auth.LoadDoorLockAuth(t.Context(), "lock")
+			if !ok || len(saved.Users) != 1 || len(saved.Credentials) != 1 {
+				t.Errorf("the store holds %+v, want the one user with the one credential", saved)
+			}
+		})
+	}
+}
+
+// panickingCipher is the default cipher, whose comparison panics while broken is set.
+type panickingCipher struct {
+	lock.Cipher
+	broken atomic.Bool
+}
+
+func (c *panickingCipher) Decrypt(data []byte) ([]byte, error) {
+	if c.broken.Load() {
+		panic("the secure element is gone")
+	}
+	return c.Cipher.Decrypt(data)
+}
+
+// TestACipherThatPanicsLeavesTheLockUsable: the command that asked the host's cipher
+// fails, the door stays, and the next command is carried out.
+func TestACipherThatPanicsLeavesTheLockUsable(t *testing.T) {
+	inner, err := lock.NewCredentialCipher(make([]byte, 16))
+	if err != nil {
+		t.Fatal(err)
+	}
+	cipher := &panickingCipher{Cipher: inner}
+	f := setUpScheduledLock(t, func(c *lock.Config) { c.Cipher = cipher }, scheduledUser(lockdef.UserTypeUnrestrictedUser, nil))
+	before := f.lockStateNow()
+	cipher.broken.Store(true)
+	var se *interaction.StatusError
+	if err := f.unlock("1234"); !errors.As(err, &se) || se.Status != contract.StatusFailure {
+		t.Errorf("unlock with a cipher that panics: %v, want FAILURE", err)
+	}
+	if got := f.lockStateNow(); got != before {
+		t.Errorf("lockState %v, want it as before, %v", got, before)
+	}
+	cipher.broken.Store(false)
+	if err := f.unlock("1234"); err != nil {
+		t.Errorf("the next unlock: %v", err)
+	}
+}
+
+// TestAFabricRemovedWhileTheStoreFails: the removal reports the save that failed and the
+// lock goes on holding the fabric, so a later removal asks again. Once the store takes
+// the save, neither the lock nor the store names the fabric.
+func TestAFabricRemovedWhileTheStoreFails(t *testing.T) {
+	t.Parallel()
+	for name, panics := range map[string]bool{"refused": false, "a panic of the store": true} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			auth := &failingAuth{memoryAuth: newMemoryAuth(), panics: panics}
+			srv, _ := newLocal(t, func(c *lock.Config) {
+				fabricRecords(auth.memoryAuth)(c)
+				c.Auth = auth
+			})
+			auth.setFail(true)
+			err := observe.Caught(func() error { return srv.MatterDropFabric(t.Context(), removedFabric) })
+			if err == nil || observe.Panicked(err) != panics {
+				t.Fatalf("the removal answered %v, want what the store did", err)
+			}
+			if got := srv.MatterHeldFabrics(); !slices.Contains(got, removedFabric) {
+				t.Fatalf("held %v after a removal that was not saved, want the fabric among them", got)
+			}
+			auth.setFail(false)
+			if err := srv.MatterDropFabric(t.Context(), removedFabric); err != nil {
+				t.Fatal(err)
+			}
+			if got := srv.MatterHeldFabrics(); slices.Contains(got, removedFabric) {
+				t.Errorf("held %v after the removal, want the fabric gone", got)
+			}
+			saved, _, _ := auth.LoadDoorLockAuth(t.Context(), "lock")
+			if len(saved.Users) != 4 {
+				t.Fatalf("the store holds %d users, want 4", len(saved.Users))
+			}
+			for _, u := range saved.Users {
+				if u.UserIndex != 4 && (u.CreatorFabricIndex == removedFabric || u.LastModifiedFabricIndex == removedFabric) {
+					t.Errorf("the store's user %d still names the fabric: %+v", u.UserIndex, u)
+				}
 			}
 		})
 	}

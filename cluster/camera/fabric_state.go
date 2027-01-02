@@ -15,6 +15,7 @@ import (
 	wrdef "thingfabric.dev/go-fabric/cluster/spec/webrtctransportrequestor"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/observe"
 )
 
 // Compile-time assertions: the three servers whose lists are
@@ -66,7 +67,7 @@ func (p *Provider) MatterDropFabric(ctx context.Context, fabricIndex datatype.Fa
 	for _, id := range ids {
 		// UnknownReason: no other value of the enum names the fabric's
 		// removal.
-		if err := p.port.EndSession(ctx, id, wpdef.WebRTCEndReasonUnknownReason); err != nil {
+		if err := p.endAtPort(ctx, id, wpdef.WebRTCEndReasonUnknownReason); err != nil {
 			errs = append(errs, fmt.Errorf("camera: EndSession %d of removed fabric %d: %w", id, fabricIndex, err))
 		}
 		if err := p.removeSession(ctx, contract.OriginUnknown, id); err != nil {
@@ -117,7 +118,7 @@ func (r *Requestor) MatterDropFabric(ctx context.Context, fabricIndex datatype.F
 	}
 	if r.port != nil {
 		for _, s := range gone {
-			r.port.End(ctx, s, wrdef.WebRTCEndReasonUnknownReason)
+			observe.Contain(nil, "camera.requestor.panic", "end", func() { r.port.End(ctx, s, wrdef.WebRTCEndReasonUnknownReason) })
 		}
 	}
 	return nil
@@ -172,12 +173,14 @@ func (p *PushTransport) MatterDropFabric(ctx context.Context, fabricIndex dataty
 		// A camera refuses to deallocate a transport that uploads; an
 		// inactive one ends its upload (OnFabricRemoved,
 		// PushAVStreamTransportLogic.cpp:213-246 at 043d5633).
-		if err := p.port.SetTransportStatus(ctx, slices.Clone(ids), padef.TransportStatusInactive); err != nil {
+		if err := p.callPort("set_transport_status", func() error {
+			return p.port.SetTransportStatus(ctx, slices.Clone(ids), padef.TransportStatusInactive)
+		}); err != nil {
 			errs = append(errs, fmt.Errorf("camera: SetTransportStatus of removed fabric %d: %w", fabricIndex, err))
 		}
 	}
 	for _, id := range ids {
-		if err := p.port.DeallocatePushTransport(ctx, id); err != nil {
+		if err := p.callPort("deallocate", func() error { return p.port.DeallocatePushTransport(ctx, id) }); err != nil {
 			errs = append(errs, fmt.Errorf("camera: DeallocatePushTransport %d of removed fabric %d: %w", id, fabricIndex, err))
 		}
 		if err := p.remove(ctx, id, false); err != nil {

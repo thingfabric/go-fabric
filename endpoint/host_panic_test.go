@@ -6,6 +6,7 @@ package endpoint
 import (
 	"bytes"
 	"context"
+	"fmt"
 	"log/slog"
 	"strings"
 	"testing"
@@ -13,6 +14,7 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/observe"
 )
 
 // theHostsDriver is what the log's stack has to name.
@@ -22,12 +24,26 @@ func theHostsDriver() { panic("the driver is broken") }
 type brokenServer struct {
 	id     datatype.ClusterID
 	broken bool
+	// returns: a broken write or command answers the panic as its error, as the
+	// module's servers do after they undid their own change.
+	returns bool
 }
 
 func (s *brokenServer) call() {
 	if s.broken {
 		theHostsDriver()
 	}
+}
+
+func (s *brokenServer) change() error {
+	if s.returns {
+		if err := observe.Caught(func() error { s.call(); return nil }); err != nil {
+			return fmt.Errorf("the change: %w", err)
+		}
+		return nil
+	}
+	s.call()
+	return nil
 }
 
 func (s *brokenServer) MatterDescribe() contract.ClusterDescription {
@@ -40,13 +56,11 @@ func (s *brokenServer) MatterRead(context.Context, datatype.AttributeID) (any, b
 }
 
 func (s *brokenServer) MatterWrite(context.Context, datatype.AttributeID, any) ([]datatype.AttributeID, error) {
-	s.call()
-	return nil, nil
+	return nil, s.change()
 }
 
 func (s *brokenServer) MatterInvoke(context.Context, datatype.CommandID, any) (any, error) {
-	s.call()
-	return nil, nil
+	return nil, s.change()
 }
 
 // brokenSource serves one brokenServer.
@@ -63,12 +77,22 @@ func (s brokenSource) MatterClusterServers() []contract.ClusterServer {
 // the code that raised it.
 func TestAPanicFailsOneElement(t *testing.T) {
 	t.Parallel()
+	for name, returns := range map[string]bool{"raised": false, "returned as an error": true} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			testAPanicFailsOneElement(t, returns)
+		})
+	}
+}
+
+func testAPanicFailsOneElement(t *testing.T, returns bool) {
+	t.Helper()
 	const cluster = datatype.ClusterID(0xFFF1_FC30)
 	var log bytes.Buffer
 	endpoints := make([]*Endpoint, 2)
 	for i := range endpoints {
 		endpoints[i] = makeEndpointFull(uint16(2 + i)) //nolint:gosec // two
-		endpoints[i].Source = brokenSource{srv: &brokenServer{id: cluster, broken: i == 0}}
+		endpoints[i].Source = brokenSource{srv: &brokenServer{id: cluster, broken: i == 0, returns: returns}}
 		endpoints[i].log = slog.New(slog.NewTextHandler(&log, nil))
 	}
 	d := NewTopologyDispatcher(makeTopology(endpoints...))

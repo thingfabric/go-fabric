@@ -164,10 +164,12 @@ type EvseServer struct {
 	// the state machine makes under mu goes through it, so the stores keep
 	// mu's order and are told once unlock released mu; the events the
 	// operations raise go through it too ([emitIn]).
-	mu       sync.Mutex
-	tx       *specserver.Tx
-	pending  []EvseChange
-	endpoint datatype.EndpointNumber
+	mu      sync.Mutex
+	tx      *specserver.Tx
+	pending []EvseChange
+	// meterPanic is the first panic of the host's meter in this operation (meterLocked).
+	meterPanic *observe.Panic
+	endpoint   datatype.EndpointNumber
 
 	// The delegate's members (EnergyEvseDelegateImpl.h:321-335).
 	maxHwCharge       int64
@@ -315,6 +317,8 @@ func (s *EvseServer) lock(ctx context.Context) {
 func (s *EvseServer) unlock(ctx context.Context) {
 	tx, pending := s.tx, s.pending
 	s.tx, s.pending = nil, nil
+	panicked := s.meterPanic
+	s.meterPanic = nil
 	host := s.host
 	estate, successor := s.estateLocked(), s.successor
 	estate.allowed, estate.planned = s.keptMoved, s.targetsMoved
@@ -331,6 +335,7 @@ func (s *EvseServer) unlock(ctx context.Context) {
 	if host == nil {
 		return
 	}
+	defer panicked.Raise() // the operation is whole: see meterLocked
 	for _, c := range pending {
 		host.EvseChanged(ctx, c)
 	}
@@ -1108,11 +1113,20 @@ func (s *EvseServer) computeDischargeLimitLocked(ctx context.Context) {
 	}
 }
 
-func (s *EvseServer) meterLocked(ctx context.Context, discharging bool) int64 {
+// meterLocked is the host's energy meter, 0 without a host. It is read while a change of
+// state is half done: a panic of it is kept until the operation is whole (unlock), and
+// the meter stands at start, so the transfer counts no energy.
+func (s *EvseServer) meterLocked(ctx context.Context, discharging bool, start int64) (reading int64) {
 	if s.host == nil {
 		return 0
 	}
-	return s.host.EvseEnergyMeter(ctx, discharging)
+	if p := observe.Catch(func() { reading = s.host.EvseEnergyMeter(ctx, discharging) }); p != nil {
+		if s.meterPanic == nil {
+			s.meterPanic = p
+		}
+		return start
+	}
+	return reading
 }
 
 func (s *EvseServer) sessionIDLocked() uint32 {
@@ -1126,9 +1140,9 @@ func (s *EvseServer) sessionIDLocked() uint32 {
 // (EnergyEvseDelegateImpl.cpp:1677-1710).
 func (s *EvseServer) energyTransferStartedLocked(ctx context.Context) {
 	ev := evse.EnergyTransferStartedEvent{SessionId: s.sessionIDLocked(), State: s.State(), MaximumCurrent: s.MaximumChargeCurrent()}
-	s.importedAtTransfer = s.meterLocked(ctx, false)
+	s.importedAtTransfer = s.meterLocked(ctx, false, s.importedAtTransfer)
 	if s.HasFeature(evse.FeatureV2X) {
-		s.exportedAtTransfer = s.meterLocked(ctx, true)
+		s.exportedAtTransfer = s.meterLocked(ctx, true, s.exportedAtTransfer)
 		discharge := s.actualDischarge
 		ev.MaximumDischargeCurrent = &discharge
 	} else {
@@ -1144,10 +1158,10 @@ func (s *EvseServer) energyTransferStartedLocked(ctx context.Context) {
 func (s *EvseServer) energyTransferStoppedLocked(ctx context.Context, reason evse.EnergyTransferStoppedReasonEnum, st evse.StateEnum) {
 	ev := evse.EnergyTransferStoppedEvent{
 		SessionId: s.sessionIDLocked(), State: st, Reason: reason,
-		EnergyTransferred: s.meterLocked(ctx, false) - s.importedAtTransfer,
+		EnergyTransferred: s.meterLocked(ctx, false, s.importedAtTransfer) - s.importedAtTransfer,
 	}
 	if s.HasFeature(evse.FeatureV2X) {
-		discharged := s.exportedAtTransfer - s.meterLocked(ctx, true)
+		discharged := s.exportedAtTransfer - s.meterLocked(ctx, true, s.exportedAtTransfer)
 		ev.EnergyDischarged = &discharged
 	}
 	_ = s.emitLocked(evse.EventEnergyTransferStopped, ev)

@@ -4,12 +4,16 @@
 package energy_test
 
 import (
+	"context"
 	"sync/atomic"
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/cluster/energy"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	evse "thingfabric.dev/go-fabric/cluster/spec/energyevse"
+	hostpanic "thingfabric.dev/go-fabric/internal/observe"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // TestAnEnabledSupplyEndsAfterAPanicOfTheTime: a host's Matter time that
@@ -36,4 +40,51 @@ func TestAnEnabledSupplyEndsAfterAPanicOfTheTime(t *testing.T) {
 	if got := b.srv.SupplyState(); got != evse.SupplyStateDisabled {
 		t.Fatalf("SupplyState %d after the next check, want Disabled", got)
 	}
+}
+
+// brokenMeter is an evseHost whose meter panics while broken is set.
+type brokenMeter struct {
+	*evseHost
+	broken atomic.Bool
+}
+
+func (h *brokenMeter) EvseEnergyMeter(ctx context.Context, discharging bool) int64 {
+	if h.broken.Load() {
+		panic("the meter is broken")
+	}
+	return h.evseHost.EvseEnergyMeter(ctx, discharging)
+}
+
+// TestAChargeBeginsThoughTheMeterPanics: the meter is read while the state changes. Its
+// panic reaches the caller once the change is whole: the vehicle charges, the event is
+// out, and the next change finds the server free.
+func TestAChargeBeginsThoughTheMeterPanics(t *testing.T) {
+	t.Parallel()
+	host := &brokenMeter{evseHost: &evseHost{}}
+	srv, err := energy.NewEnergyEvse(energy.EvseConfig{Version: versiontest.Profile(), Features: evse.FeatureChargingPreferences, UserMaximumChargeCurrent: true, Host: host})
+	if err != nil {
+		t.Fatal(err)
+	}
+	host.srv = srv
+	ev := &energyEvents{}
+	srv.SetMatterEventEmitter(ev)
+	srv.SetEndpoint(2)
+	t.Cleanup(srv.Close)
+	basicFunctionality(t, srv)
+	pluggedIn(t, srv)
+	enableCharging(t, srv, nil, 6000, 32000)
+	ev.take()
+	host.broken.Store(true)
+	if err := hostpanic.Caught(func() error { return srv.SetHardwareState(t.Context(), evse.StatePluggedInDemand) }); !hostpanic.Panicked(err) {
+		t.Errorf("the change answered %v, want the meter's panic", err)
+	}
+	wantEvse(t, "demand", srv, evse.StatePluggedInCharging, evse.SupplyStateChargingEnabled)
+	if evs := ev.take(); len(evs) != 1 || evs[0].id != evse.EventEnergyTransferStarted {
+		t.Errorf("events %+v, want EnergyTransferStarted", evs)
+	}
+	host.broken.Store(false)
+	if err := srv.SetHardwareState(t.Context(), evse.StatePluggedInNoDemand); err != nil {
+		t.Fatal(err)
+	}
+	wantEvse(t, "no demand", srv, evse.StatePluggedInNoDemand, evse.SupplyStateChargingEnabled)
 }

@@ -17,6 +17,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/changetx"
+	"thingfabric.dev/go-fabric/internal/observe"
 	"thingfabric.dev/go-fabric/store"
 )
 
@@ -181,7 +182,7 @@ func (g *GeneralCommissioning) handleSetTCAcknowledgements(ctx context.Context, 
 	g.tcTemporal = &accepted
 	if g.failSafe.window != nil {
 		g.tcTouched = true
-	} else if err := g.commitTermsLocked(ctx); err != nil {
+	} else if err := observe.Caught(func() error { return g.commitTermsLocked(ctx) }); err != nil {
 		// Outside a fail-safe nothing would revert an acceptance the store
 		// refused: it would stay in force unpersisted, pass
 		// CommissioningComplete's gate and make a retry a no-op. The

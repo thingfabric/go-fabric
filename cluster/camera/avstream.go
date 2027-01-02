@@ -19,6 +19,7 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/deepcopy"
 	"thingfabric.dev/go-fabric/internal/hostcall"
+	"thingfabric.dev/go-fabric/internal/observe"
 	"thingfabric.dev/go-fabric/internal/specbase"
 	"thingfabric.dev/go-fabric/internal/versiondef"
 	"thingfabric.dev/go-fabric/schema"
@@ -514,7 +515,8 @@ func (a *AvStream) table() kept[avStreamState] {
 // NOT_FOUND. A reused stream is not undone, as the table still holds it.
 // The port's error, if any, joins the FAILURE's message.
 func undoAtPort(cause error, undo func() error) error {
-	if err := undo(); err != nil {
+	if err := observe.Caught(undo); err != nil {
+		observe.LogPanic(nil, "camera.panic", "undo", err)
 		return spec.Errorf(contract.StatusFailure, "%w (undoing it at the port: %s)", cause, err.Error())
 	}
 	return cause

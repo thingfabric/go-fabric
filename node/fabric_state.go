@@ -11,6 +11,7 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/endpoint"
+	obs "thingfabric.dev/go-fabric/internal/observe"
 )
 
 // fabricStateServers returns every server of the node that holds state
@@ -85,7 +86,10 @@ func (n *Node) dropFabricState(ctx context.Context, fabricIndex datatype.FabricI
 // other servers' state goes all the same.
 func (n *Node) dropServerState(ctx context.Context, s contract.FabricScopedState, fabricIndex datatype.FabricIndex) {
 	err := errors.New("node: MatterDropFabric panicked")
-	n.contain("drop_fabric_state", func() { err = s.MatterDropFabric(ctx, fabricIndex) })
+	n.contain("drop_fabric_state", func() {
+		err = s.MatterDropFabric(ctx, fabricIndex)
+		obs.Raise(err) // a server may answer its store's panic as an error
+	})
 	if err != nil {
 		n.logger.WarnContext(ctx, "fabric.state.drop_failed", slog.Int("fabric_index", int(fabricIndex)), slog.Any("err", err))
 	}

@@ -22,6 +22,7 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/hostcall"
+	"thingfabric.dev/go-fabric/internal/observe"
 	"thingfabric.dev/go-fabric/internal/versiondef"
 	"thingfabric.dev/go-fabric/schema"
 	"thingfabric.dev/go-fabric/store"
@@ -346,13 +347,14 @@ func (a *AccessControl) loadExtension(ctx context.Context, fabric datatype.Fabri
 	return nil
 }
 
-// persistExtension writes one fabric's Extension entries ("" clears them).
+// persistExtension writes one fabric's Extension entries ("" clears them). A store that
+// panics is one that failed: what it may still hold is owed the same way.
 func (a *AccessControl) persistExtension(ctx context.Context, fabric datatype.FabricIndex, entries []acldef.AccessControlExtensionStruct) error {
 	v := ""
 	if len(entries) > 0 {
 		v = hex.EncodeToString(entries[0].Data)
 	}
-	return a.store.SetSetting(ctx, aclExtensionSettingKey(fabric), v)
+	return observe.Caught(func() error { return a.store.SetSetting(ctx, aclExtensionSettingKey(fabric), v) })
 }
 
 // Compile-time assertions.
@@ -1628,6 +1630,7 @@ func (a *AccessControl) NotifyAdminEntryInstalled(entry contract.ACLEntry) {
 	if err != nil {
 		a.logger().Warn("matter.access_control.extension_owed_clear_failed",
 			slog.Int("fabric_index", int(entry.FabricIndex)), slog.Any("err", err))
+		observe.LogPanic(a.logger(), "matter.access_control.panic", "extension_owed_clear", err)
 	}
 	a.markACLHeld(entry.FabricIndex, true)
 	a.dataVersion.Bump()

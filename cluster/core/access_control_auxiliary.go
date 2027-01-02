@@ -14,6 +14,7 @@ import (
 
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/observe"
 	"thingfabric.dev/go-fabric/store"
 )
 
@@ -238,14 +239,17 @@ func (a *AccessControl) syncAuxiliary(ctx context.Context, emit bool, changes, r
 	}
 	changes = changes.over(owed.over(request))
 	a.mu.Unlock()
-	entries, err := auxiliaryEntries(ctx, src, everyFabric)
+	var entries []store.ACLEntry
 	// The fabrics the events go to are read before anything is applied: a
 	// run that applied the entries and then failed to read them would leave
 	// the next one nothing to report.
 	var fabrics []datatype.FabricIndex
-	if err == nil && emit {
-		fabrics, err = src.Fabrics(ctx)
-	}
+	err := observe.Caught(func() (err error) {
+		if entries, err = auxiliaryEntries(ctx, src, everyFabric); err == nil && emit {
+			fabrics, err = src.Fabrics(ctx)
+		}
+		return err
+	})
 	if err != nil {
 		a.mu.Lock()
 		a.auxOwed = auxOwesQuietly
@@ -260,6 +264,7 @@ func (a *AccessControl) syncAuxiliary(ctx context.Context, emit bool, changes, r
 		a.mu.Unlock()
 		a.auxSyncMu.Unlock()
 		a.logger().Log(ctx, auxSyncFailLevel(wasOwed), "matter.access_control.auxiliary_sync", slog.Any("err", err))
+		observe.LogPanic(a.logger(), "matter.access_control.panic", "auxiliary_sync", err)
 		return
 	}
 	next := make(map[datatype.FabricIndex][]store.ACLEntry)

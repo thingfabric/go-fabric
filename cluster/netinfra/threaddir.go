@@ -19,6 +19,7 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/hostcall"
+	"thingfabric.dev/go-fabric/internal/observe"
 	"thingfabric.dev/go-fabric/internal/ordered"
 	"thingfabric.dev/go-fabric/internal/specbase"
 	"thingfabric.dev/go-fabric/internal/versiondef"
@@ -301,8 +302,9 @@ func (s *ThreadDirectoryServer) savePreferredLocked(ctx context.Context, next an
 		return nil, spec.Errorf(contract.StatusFailure, "netinfra: PreferredExtendedPanID: %w", err)
 	}
 	return func() {
-		if err := s.store.SavePreferred(ctx, cur); err != nil {
+		if err := observe.Caught(func() error { return s.store.SavePreferred(ctx, cur) }); err != nil {
 			s.logger.ErrorContext(ctx, "netinfra.thread_directory.preferred.store", slog.Any("err", err))
+			observe.LogPanic(s.logger, "netinfra.thread_directory.panic", "preferred_back", err)
 		}
 	}, nil
 }

@@ -20,6 +20,7 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/hostcall"
+	"thingfabric.dev/go-fabric/internal/observe"
 	"thingfabric.dev/go-fabric/internal/specbase"
 	"thingfabric.dev/go-fabric/internal/versiondef"
 	"thingfabric.dev/go-fabric/schema"
@@ -227,7 +228,7 @@ func (m *ClientManagement) index(fabric datatype.FabricIndex, endpointID uint16)
 // holds mu.
 func (m *ClientManagement) commitLocked(ctx context.Context, prev endpointRecord) error {
 	m.rec.Next = m.ids.next
-	if err := save(ctx, m.store, m.key, m.rec); err != nil {
+	if err := observe.Caught(func() error { return save(ctx, m.store, m.key, m.rec) }); err != nil {
 		m.rec = prev
 		m.ids.next = prev.Next
 		return spec.Errorf(contract.StatusFailure, "TlsClientManagement: %w", err)
