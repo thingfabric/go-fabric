@@ -353,3 +353,19 @@ func TestACaughtPanicIsAnErrorUntilItIsRaised(t *testing.T) {
 	observe.Raise(plain)
 	observe.Raise(nil)
 }
+
+// TestLogPanicLogsOnlyAPanic: the panic an error carries is logged with its event and
+// value; an error without one, and none, log nothing.
+func TestLogPanicLogsOnlyAPanic(t *testing.T) {
+	var buf bytes.Buffer
+	logger := slog.New(slog.NewTextHandler(&buf, nil))
+	observe.LogPanic(logger, "x.panic", "ev", context.Canceled)
+	observe.LogPanic(logger, "x.panic", "ev", nil)
+	if buf.Len() != 0 {
+		t.Errorf("logged without a panic: %s", buf.String())
+	}
+	observe.LogPanic(logger, "x.panic", "ev", fmt.Errorf("undone: %w", observe.Caught(func() error { panic("broken") })))
+	if got := buf.String(); !strings.Contains(got, "msg=x.panic event=ev panic=broken stack=") {
+		t.Errorf("logged %q, want the panic", got)
+	}
+}
