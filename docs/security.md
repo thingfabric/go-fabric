@@ -214,7 +214,15 @@ uncommissioned.
 registry on the same file: a controller's database rotates with
 `controller.Reseal(ctx, db, old, new)`, which reseals both stores in one
 transaction and scrubs once, and a registry kept alone with
-`sqlstore.Reseal`.
+`sqlstore.Reseal`. `controller.Reseal` first brings the database to the
+schemas of the release that runs it, as `New` does, so a host can rotate the
+key in the same start as an update; `store.Reseal` and `sqlstore.Reseal` need
+the schema applied. A Reseal refused for a wrong key leaves the database at the
+new schemas with every value as it was; a database that holds no store
+(`store.ErrNoStore`) or that a newer release wrote (`store.ErrSchemaNewer`) is
+left untouched. A secret in clear is refused with `ErrUnseal`: an update leaves
+none in a sealed database, so the database was never sealed or its first
+sealing did not finish, and `New` with the old key as `Sealer` seals it.
 
 The controller takes the same sealer as `controller.Config.Sealer` (opt-in,
 off by default), and its facade carries its own route:
