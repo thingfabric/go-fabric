@@ -45,6 +45,22 @@ func (e *UnreachableError) Error() string {
 // Is makes the error match exchange.ErrTransient.
 func (e *UnreachableError) Is(target error) bool { return target == exchange.ErrTransient }
 
+// WaitEndedError ends a [Peer.Connect] whose context ended after the peer had
+// refused a session. It unwraps to the context's error.
+type WaitEndedError struct {
+	// Err is the context's error.
+	Err error
+	// Refusal is that of [UnreachableError].
+	Refusal *exchange.StatusReportError
+}
+
+func (e *WaitEndedError) Error() string {
+	return "peer: the wait for a session ended: " + e.Err.Error()
+}
+
+// Unwrap gives the context's error.
+func (e *WaitEndedError) Unwrap() error { return e.Err }
+
 // ConnectOptions configures [Peer.Connect].
 type ConnectOptions struct {
 	// ConnectionTimeout bounds the wait for a session: 0 is the set's
@@ -266,6 +282,9 @@ func (p *Peer) waitFor(ctx context.Context, c *connection, opts ConnectOptions) 
 		defer c.mu.Unlock()
 		return c.fatal
 	case <-ctx.Done():
+		if refusal := c.unreachable().Refusal; refusal != nil {
+			return &WaitEndedError{Err: ctx.Err(), Refusal: refusal}
+		}
 		return ctx.Err()
 	case <-p.ctx.Done():
 		return ErrClosed

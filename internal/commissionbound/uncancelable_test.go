@@ -39,12 +39,14 @@ func TestUncancelable(t *testing.T) {
 			t.Fatalf("%v after the caller's cancel", err)
 		default:
 		}
-		if LifetimeEnded(ctx) {
-			t.Error("the lifetime counts as over")
+		if without, taken := TakeLifetime(ctx); taken != life || WithLifetime(without, nil) != without {
+			t.Error("the lifetime is not the one ctx was given")
+		} else if _, again := TakeLifetime(without); again != nil {
+			t.Error("the context without the lifetime carries it")
 		}
 		end()
-		if err := <-done; !errors.Is(err, context.Canceled) || !LifetimeEnded(ctx) || LifetimeEnded(t.Context()) {
-			t.Errorf("%v after the lifetime, over %v; want canceled", err, LifetimeEnded(ctx))
+		if err := <-done; !errors.Is(err, context.Canceled) {
+			t.Errorf("%v after the lifetime; want canceled", err)
 		}
 	})
 	synctest.Test(t, func(t *testing.T) {

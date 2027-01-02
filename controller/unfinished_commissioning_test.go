@@ -17,6 +17,7 @@ import (
 
 	"thingfabric.dev/go-fabric/client/exchange"
 	"thingfabric.dev/go-fabric/client/peer"
+	"thingfabric.dev/go-fabric/clock"
 	gencomm "thingfabric.dev/go-fabric/cluster/spec/generalcommissioning"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/controller"
@@ -27,6 +28,7 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/diagreport"
 	"thingfabric.dev/go-fabric/fabrictest"
+	"thingfabric.dev/go-fabric/internal/commissionbound"
 	"thingfabric.dev/go-fabric/internal/controllerseam"
 	"thingfabric.dev/go-fabric/internal/inflight"
 	"thingfabric.dev/go-fabric/internal/storeseam"
@@ -737,6 +739,16 @@ func TestResumeNamesTheDevicesRefusal(t *testing.T) {
 	if !errors.As(err, &unreachable) || !errors.As(err, &refused) || mrp.SecureChannelStatusCode(refused.Report.Protocol) != mrp.SecureChannelStatusNoSharedTrustRoots {
 		t.Errorf("of a device without our fabric: %v, want its refusal beside an UnreachableError", err)
 	}
+	err = p.run(func(ctx context.Context) error {
+		ctx, cancel := clock.WithTimeout(ctx, p.site.Clock(), 30*time.Second)
+		defer cancel()
+		return c.Registry().ResumeCommissioning(ctx, n, client.ResumeOptions{})
+	})
+	refused = nil
+	if !errors.As(err, &refused) || !errors.Is(err, context.Canceled) && !errors.Is(err, context.DeadlineExceeded) {
+		t.Errorf("under a deadline: %v, want the context's error with the refusal", err)
+	}
+	refused = nil
 	to := p.dev.Addr()
 	p.site.Net().Filter(func(d fabrictest.Datagram) bool { return !d.To.IP.Equal(to.IP) || d.To.Port != to.Port })
 	err = resume()
@@ -746,5 +758,23 @@ func TestResumeNamesTheDevicesRefusal(t *testing.T) {
 	}
 	if !n.CommissioningUnfinished() {
 		t.Error("the node is not unfinished any more")
+	}
+}
+
+// TestTheHostsContextHasNoLifetime: the contexts a commissioning hands to the host
+// do not end a request the host makes with one when this controller closes.
+func TestTheHostsContextHasNoLifetime(t *testing.T) {
+	t.Parallel()
+	p := newCutPairing(t)
+	c := p.open()
+	t.Cleanup(func() { _ = p.run(c.Close) })
+	steps := 0
+	if err := p.pair(c, controller.PairOptions{Progress: func(ctx context.Context, s controller.PairingStep) {
+		steps++
+		if _, life := commissionbound.TakeLifetime(ctx); life != nil {
+			t.Errorf("%v %v: the context carries the registry's lifetime", s.Name, s.Phase)
+		}
+	}}); err != nil || steps == 0 {
+		t.Errorf("Pair = %v after %d steps", err, steps)
 	}
 }

@@ -11,6 +11,7 @@ import (
 	"slices"
 	"sync/atomic"
 
+	"thingfabric.dev/go-fabric/client/exchange"
 	"thingfabric.dev/go-fabric/client/interaction"
 	"thingfabric.dev/go-fabric/client/peer"
 	"thingfabric.dev/go-fabric/clock"
@@ -229,7 +230,8 @@ type ResumeOptions struct {
 // device that is off comes back, one that lost the fabric with its fail-safe
 // never does. One that answered that it knows no such fabric is told from one
 // that is off by its answer, which errors.As finds as an
-// [*exchange.StatusReportError] beside the [*peer.UnreachableError]. That answer
+// [*exchange.StatusReportError] beside the [*peer.UnreachableError], or beside the
+// error of a ctx that ended first. That answer
 // is a hint and no proof: it is not authenticated, and comes as well from another
 // device that has the address now. Confirm it, by the device being in its
 // pairing mode for one, before a [Registry.Forget]. An [ErrNotPersisted] or the start's error comes with a
@@ -337,11 +339,16 @@ func (r *Registry) pastTheCutOff(ctx context.Context) (context.Context, context.
 // notOnFabric is err, of a connection that did not come up, with the device's
 // answer that it knows no such fabric, when it gave one.
 func notOnFabric(err error) error {
-	var ue *peer.UnreachableError
-	if !errors.As(err, &ue) || ue.Refusal == nil || mrp.SecureChannelStatusCode(ue.Refusal.Report.Protocol) != mrp.SecureChannelStatusNoSharedTrustRoots {
+	var refusal *exchange.StatusReportError
+	if ue, ok := errors.AsType[*peer.UnreachableError](err); ok {
+		refusal = ue.Refusal
+	} else if we, ok := errors.AsType[*peer.WaitEndedError](err); ok {
+		refusal = we.Refusal
+	}
+	if refusal == nil || mrp.SecureChannelStatusCode(refusal.Report.Protocol) != mrp.SecureChannelStatusNoSharedTrustRoots {
 		return err
 	}
-	return fmt.Errorf("%w: the device answered that it does not know the fabric: %w", err, ue.Refusal)
+	return fmt.Errorf("%w: the device answered that it does not know the fabric: %w", err, refusal)
 }
 
 // completeOn sends CommissioningComplete to n and returns what it answers. As

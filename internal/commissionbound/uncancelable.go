@@ -31,20 +31,25 @@ var errOverdue = errors.New("commissionbound: the device did not answer in time"
 // lifetimeKey carries the lifetime of [WithLifetime].
 type lifetimeKey struct{}
 
-// ModuleRequestKey marks lifetimeKey for hostcall.Enter.
-func (lifetimeKey) ModuleRequestKey() {}
-
 // WithLifetime is ctx for a commissioning that life, the lifetime of what runs
 // it, ends at any time: a registry that closes does not wait for a silent device.
-// life is not a cancel of the caller's, which [Uncancelable] keeps away.
+// life is not a cancel of the caller's, which [Uncancelable] keeps away. A nil life changes nothing.
 func WithLifetime(ctx, life context.Context) context.Context {
+	if life == nil {
+		return ctx
+	}
 	return context.WithValue(ctx, lifetimeKey{}, life)
 }
 
-// LifetimeEnded reports whether the lifetime of ctx ([WithLifetime]) is over.
-func LifetimeEnded(ctx context.Context) bool {
+// TakeLifetime is ctx without the lifetime it carries, and that lifetime, nil for none. A
+// flow that hands its context to the host takes it off first: what the host does with the
+// context, on another controller for one, does not end with this one.
+func TakeLifetime(ctx context.Context) (without, life context.Context) {
 	life, ok := ctx.Value(lifetimeKey{}).(context.Context)
-	return ok && life.Err() != nil
+	if !ok {
+		return ctx, nil
+	}
+	return context.WithValue(ctx, lifetimeKey{}, nil), life
 }
 
 // Uncancelable runs call under ctx without its cancel, for at most

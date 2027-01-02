@@ -33,6 +33,7 @@ import (
 	"thingfabric.dev/go-fabric/controller/timesync"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/commissionbound"
 	"thingfabric.dev/go-fabric/internal/tracing"
 	"thingfabric.dev/go-fabric/secure/sessionparams"
 	"thingfabric.dev/go-fabric/transport/mrp"
@@ -266,6 +267,10 @@ type Options struct {
 	// Fabric administrator is verified, and the host consents, before its
 	// NOC is issued ([JointFabricOptions], step [StepJointFabric]).
 	JointFabric *JointFabricOptions
+
+	// lifetime ends the wait for the answer to CommissioningComplete, nil for
+	// never ([commissionbound.WithLifetime]).
+	lifetime context.Context
 }
 
 // Result is a successful commissioning — matter.js CommissionResult
@@ -430,6 +435,7 @@ func (c *Commissioner) Interaction(p *peer.Peer) *interaction.Interaction {
 func (c *Commissioner) Commission(ctx context.Context, opts Options) (Result, error) {
 	ctx, sp := c.trace.Start(ctx, contract.SpanCommissioning, contract.SpanInternal)
 	defer tracing.EndOnPanic(&sp)
+	ctx, opts.lifetime = commissionbound.TakeLifetime(ctx)
 	res, err := c.commission(ctx, &opts)
 	if sp.Recording() {
 		if opts.Fabric != nil {

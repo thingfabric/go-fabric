@@ -606,7 +606,7 @@ func (f *flow) invokeWith(ctx context.Context, req spec.RequestPayload, opts int
 	ia := f.interaction()
 	send := func(ctx context.Context) (interaction.Result, error) { return ia.Invoke(ctx, rootEndpoint, req, opts) }
 	if f.committed {
-		res, err := commissionbound.Uncancelable(ctx, f.c.cfg.Clock, send)
+		res, err := commissionbound.Uncancelable(commissionbound.WithLifetime(ctx, f.opts.lifetime), f.c.cfg.Clock, send)
 		return f.withoutSecrets(res), f.channelLoss(ia, err)
 	}
 	res, err := send(ctx)
@@ -1125,7 +1125,7 @@ func (f *flow) sendFailsafeExpiry(ctx context.Context) {
 // for its answer.
 func (f *flow) expireFailsafe(ctx context.Context, failure error) {
 	ai := f.detachArmInterval()
-	if !f.expiryOwed(failure) || f.committed && commissionbound.LifetimeEnded(ctx) {
+	if !f.expiryOwed(failure) || f.committed && f.opts.lifetime != nil && f.opts.lifetime.Err() != nil {
 		cancelArmInterval(ai)
 		return
 	}
